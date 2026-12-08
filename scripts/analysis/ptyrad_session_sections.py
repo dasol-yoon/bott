@@ -74,7 +74,7 @@ def main():
     ap.add_argument("--bott-json", help="session_followup summary --json output (BOTT thickness per set)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--width-A", type=float, default=30.0, help="lateral width of the sections")
-    ap.add_argument("--per-row", type=int, default=2)
+    ap.add_argument("--per-row", type=int, default=3)
     a = ap.parse_args()
     from mep_reference import analyse
     from _style import plt, setup
@@ -83,7 +83,7 @@ def main():
     setup()
     n = len(models)
     nr = int(np.ceil(n / a.per_row))
-    fig, axs = plt.subplots(nr, 3 * a.per_row, figsize=(5.6 * a.per_row, 2.9 * nr),
+    fig, axs = plt.subplots(nr, 3 * a.per_row, figsize=(6.2 * a.per_row, 3.3 * nr),
                             gridspec_kw={"width_ratios": [1, 1.4, 1.4] * a.per_row})
     axs = np.atleast_2d(axs)
     for ax in axs.flat:
@@ -120,18 +120,21 @@ def main():
                     x.plot([sec.shape[1] * dx * 0.97, sec.shape[1] * dx], [zz, zz], color="#d1495b", lw=2.0)
             x.set_xlabel(f"{lab} (Å)", fontsize=7)
             x.set_ylabel("z (Å)", fontsize=7)
-        a1.set_title(f"xz · input tilt ({tilt_in[0]:+.1f}, {tilt_in[1]:+.1f}) mrad · lean "
-                     f"({res['tilt_y_mrad']:+.2f}, {res['tilt_x_mrad']:+.2f})", fontsize=7.5, loc="left")
         tb = bott.get(name, {}).get("thickness_A")
+        th = res["inplane_rotation_deg"]
+        odd = not (90.0 <= th <= 97.0)                     # the session sits at 93-94.5 deg; outside = readout failed
+        a1.set_title(f"xz · input tilt ({tilt_in[0]:+.1f}, {tilt_in[1]:+.1f}) mrad\n"
+                     f"lean ({res['tilt_y_mrad']:+.2f}, {res['tilt_x_mrad']:+.2f}) mrad", fontsize=7, loc="left")
         a2.set_title(f"yz · FWHM {res['thickness_fwhm_A']:.0f} Å" + (f" (BOTT {tb:.0f})" if tb else "")
-                     + f" · θ004 {res['inplane_rotation_deg']:.1f}° · {nz}×{dz:.0f} Å", fontsize=7.5, loc="left")
+                     + f"\nθ004 {th:.1f}°" + (" (readout failed)" if odd else "") + f" · {nz}×{dz:.0f} Å",
+                     fontsize=7, loc="left", color="#c0392b" if odd else "black")
         print(f"{name}: lean ({res['tilt_y_mrad']:+.2f}, {res['tilt_x_mrad']:+.2f}) FWHM {res['thickness_fwhm_A']:.0f} "
               f"theta {res['inplane_rotation_deg']:.2f}  <- {f}", flush=True)
-    fig.suptitle("PtyRAD reconstructions with the BOTT tilt held fixed: depth sum (orange/blue lines = where the "
-                 "xz/yz sections are cut), xz and yz phase sections against depth. Dashed: PtyRAD FWHM thickness; red "
+    fig.suptitle("PtyRAD reconstructions with the BOTT tilt held fixed. Depth sum (orange/blue lines = where the xz/yz "
+                 "sections are cut), then xz and yz phase sections against depth.\nDashed: PtyRAD FWHM thickness; red "
                  "ticks: BOTT thickness on the same centre. Vertical columns in both sections = the input tilt is right.",
-                 fontsize=9)
-    fig.tight_layout(rect=(0, 0, 1, 0.99))
+                 fontsize=10)
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.5 / (3.3 * nr)))
     fig.savefig(a.out, dpi=100)
     print(f"{n} reconstructions -> {a.out}")
 
