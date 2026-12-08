@@ -1,0 +1,44 @@
+# Session survey: data set 1910_300kv_30mrad_300mm_14.5Mx_df10.hdf5; shape vacuum 1912_300kv_30mrad_300mm_14.5Mx_df10_vacuum.hdf5.
+extends: ../si_1758.yaml
+name: s1910
+experiment:
+  pattern:
+    path: /home/fs01/cl2696/workspace/+data/20260909_CHL_Andromeda_AWS_JJ02/fix/1910_300kv_30mrad_300mm_14.5Mx_df10.hdf5
+  vacuum:
+    path: /home/fs01/cl2696/workspace/+data/20260909_CHL_Andromeda_AWS_JJ02/fix/1912_300kv_30mrad_300mm_14.5Mx_df10_vacuum.hdf5
+  dose:
+    time: '19:10'
+    references:
+    - time: '17:50'
+      path: /home/fs01/cl2696/workspace/+data/20260909_CHL_Andromeda_AWS_JJ02/fix/1750_300kv_30mrad_300mm_14.5Mx_df10_vacuum.hdf5
+    - time: '17:51'
+      path: /home/fs01/cl2696/workspace/+data/20260909_CHL_Andromeda_AWS_JJ02/fix/1751_300kv_30mrad_300mm_14.5Mx_df10_vacuum.hdf5
+    - time: '18:22'
+      path: /home/fs01/cl2696/workspace/+data/20260909_CHL_Andromeda_AWS_JJ02/fix/1822_300kv_30mrad_300mm_14.5Mx_df10_vacuum.hdf5
+    - time: '18:50'
+      path: /home/fs01/cl2696/workspace/+data/20260909_CHL_Andromeda_AWS_JJ02/fix/1850_300kv_30mrad_300mm_14.5Mx_df10_vacuum.hdf5
+    - time: '19:12'
+      path: /home/fs01/cl2696/workspace/+data/20260909_CHL_Andromeda_AWS_JJ02/fix/1912_300kv_30mrad_300mm_14.5Mx_df10_vacuum.hdf5
+simulation:
+  thickness:
+    max_A: 600.0
+bo:
+  algo: TS
+  thickness_mode: profile
+  max_iter: 60
+  params:
+    thickness_A:
+    - 20.0
+    - 600.0
+    tilt_y_mrad:
+    - -8.0
+    - 8.0
+    tilt_x_mrad:
+    - -8.0
+    - 8.0
+    inplane_rotation_deg:
+    - 84.0
+    - 104.0
+output:
+  dir: /home/fs01/cl2696/bott-runs/results/session_20260909
+  save_patterns: true
