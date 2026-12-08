@@ -112,6 +112,20 @@ def test_center_auto_uses_pattern_disk_and_vacuum_keeps_its_own(tmp_path):
     assert load_experiment(cfg2).center_px == pytest.approx(e.vacuum_center_px, abs=1e-9)
 
 
+def test_full_pattern_kept_for_zone_axis_search(tmp_path):
+    """The tilt init needs the pattern beyond the crop (an 80 px crop leaves ~10 px outside a 30 px disk)."""
+    from bott.config import DEFAULTS, deep_merge
+    img = aa_disk(128, 30.0, (62.76, 63.79))
+    np.save(tmp_path / "p.npy", img)
+    cfg = deep_merge(DEFAULTS, {"experiment": {"pattern": {"path": str(tmp_path / "p.npy"), "key": None},
+                                               "preprocess": {"crop": [80, 80]}}})
+    e = load_experiment(cfg)
+    assert e.full_pattern.shape == (128, 128) and e.pattern.shape == (80, 80)
+    assert e.full_center_px == pytest.approx((62.76, 63.79), abs=0.03)
+    r0, c0 = int(round(62.76 - 39.5)), int(round(63.79 - 39.5))
+    np.testing.assert_allclose(e.full_pattern[r0:r0 + 80, c0:c0 + 80], e.pattern)
+
+
 def test_interpolate_counts_linear_in_time_and_constant_outside():
     from bott.experiment import interpolate_counts, parse_time
     assert parse_time("17:58") == parse_time("1758") == 17 * 60 + 58

@@ -31,6 +31,8 @@ class ExpData:
     info: dict = field(default_factory=dict)
     vacuum_center_px: tuple | None = None   # the vacuum disk's own centre in the same crop (a separate scan)
     dose_scale: float = 1.0             # probe current at the pattern's time relative to the shape vacuum's
+    full_pattern: np.ndarray | None = None  # the pattern before cropping (flip and dead pixels applied)
+    full_center_px: tuple | None = None     # the optical axis in full_pattern
 
     @property
     def vacuum_counts(self):
@@ -253,6 +255,7 @@ def load_experiment(cfg) -> ExpData:
     else:
         center = tuple(float(v) for v in pp["center"])
     info.update(center_raw_px=center, vacuum_center_raw_px=vac_center)
+    full = pat
     if pp["crop"] is not None:
         shape = tuple(int(v) for v in pp["crop"])
         pat, center_c = crop_about(pat, center, shape)
@@ -267,4 +270,5 @@ def load_experiment(cfg) -> ExpData:
     if dinfo is not None:
         info["dose"] = {**dinfo, "dose_scale": scale}
     return ExpData(pattern=pat, vacuum=vac, mrad_per_px=float(mrad), center_px=tuple(center_c), info=info,
-                   vacuum_center_px=None if vac_c is None else tuple(vac_c), dose_scale=float(scale))
+                   vacuum_center_px=None if vac_c is None else tuple(vac_c), dose_scale=float(scale),
+                   full_pattern=full, full_center_px=tuple(center))

@@ -61,12 +61,15 @@ class Problem:
         from bott.laue import estimate_tilt
         e = self.exp
         R = float(self.cfg["calibration"]["convergence_angle_mrad"]) / e.mrad_per_px
-        ty, tx, info = estimate_tilt(e.pattern, e.center_px, R, e.mrad_per_px,
+        full = e.full_pattern is not None                     # search beyond the crop: an 80 px crop leaves ~10 px
+        img, cen = (e.full_pattern, e.full_center_px) if full else (e.pattern, e.center_px)   # outside the disk
+        ty, tx, info = estimate_tilt(img, cen, R, e.mrad_per_px,
                                      method="symmetry" if method == "auto" else method)
         self.tilt_init = {"method": info["method"], "tilt_y_mrad": ty, "tilt_x_mrad": tx, "score": info["best"],
                           "z": info["z"], "edge_steps": info["edge_steps"],
                           "prominence": info["prominence"], "significant": info["significant"], "zone_axis_mrad": info["zone_axis_mrad"],
-                          "halfwidth_mrad": halfwidth, "used": False}
+                          "halfwidth_mrad": halfwidth, "used": False,
+                          "pattern": "full" if full else "crop"}
         if method == "auto" and not info["significant"]:
             fb = self.cfg["bo"]["tilt_init_fallback_mrad"]
             if fb is not None:

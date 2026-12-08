@@ -22,7 +22,7 @@ def problem():
     cfg = load_config(REPO / "configs/si_1758.yaml", OVR)    # crop 64 reaches 32 mrad: beyond the 30 mrad BF disk
     pr = Problem(cfg)
     truth = pr.fm.pattern(TRUTH["thickness_A"], TRUTH["tilt_y_mrad"], TRUTH["tilt_x_mrad"], TRUTH["inplane_rotation_deg"])
-    exp = dataclasses.replace(pr.exp, pattern=truth)
+    exp = dataclasses.replace(pr.exp, pattern=truth, full_pattern=None)   # the tilt init then reads the crop
     return Problem(cfg, exp=exp, forward=pr.fm)
 
 
