@@ -5,6 +5,9 @@
 #   cd <code dir> && sbatch --array=0-2 --gres=gpu:a100:1 scripts/slurm/bott_pool.sub <joblist> <lockdir>
 #   cd <code dir> && sbatch --array=0-11 --gres=gpu:2g.20gb:1 scripts/slurm/bott_pool.sub <joblist> <lockdir>
 # Each claimed task logs to <lockdir>/<index>/task.log; the lock dir also records host, start, end and exit code.
+# POOL_CONDA (default bott) and POOL_PREFIX (default python) select the environment and the command each line is
+# appended to, e.g. PtyRAD: sbatch --export=ALL,POOL_CONDA=ptyrad-v1,POOL_PREFIX="ptyrad run" ... (lines: params
+# path and flags).
 #SBATCH --job-name=bott_pool
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -19,7 +22,8 @@ LOCKDIR=$2
 mkdir -p "$LOCKDIR"
 echo "worker ${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID} on $(hostname)  gpu ${CUDA_VISIBLE_DEVICES:-?}  start $(date -Is)"
 source ~/miniforge3/etc/profile.d/conda.sh
-conda activate bott
+conda activate ${POOL_CONDA:-bott}
+PREFIX=${POOL_PREFIX:-python}
 set -u
 export PYTHONPATH=$PWD:${PYTHONPATH:-}
 export PYTHONUNBUFFERED=1
@@ -30,10 +34,10 @@ N=$(grep -c . "$JOBLIST")
 for ((i = 0; i < N; i++)); do
   mkdir "$LOCKDIR/$i" 2>/dev/null || continue          # someone else has it
   LINE=$(sed -n "$((i + 1))p" "$JOBLIST")
-  echo "$(date -Is) task $i: python $LINE"
+  echo "$(date -Is) task $i: $PREFIX $LINE"
   { echo "worker ${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID} $(hostname) $(nvidia-smi -L | head -1)"; echo "start $(date -Is)"; } > "$LOCKDIR/$i/info"
   set +e
-  eval python $LINE > "$LOCKDIR/$i/task.log" 2>&1
+  eval $PREFIX $LINE > "$LOCKDIR/$i/task.log" 2>&1
   rc=$?
   set -e
   echo "end $(date -Is) rc $rc" >> "$LOCKDIR/$i/info"
