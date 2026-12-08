@@ -4,9 +4,9 @@ import json, os, sys, time
 import numpy as np
 from scipy import ndimage
 sys.path.insert(0, '.')
-from bott.io import load_tif
-from bott.utils import measure_bf_disk_radius, get_EM_constants
-from bott.physics_models import simulate_cbed, resample_to_angular_grid
+from bott.legacy.io import load_tif
+from bott.legacy.utils import measure_bf_disk_radius, get_EM_constants
+from bott.legacy.physics_models import simulate_cbed, resample_to_angular_grid
 
 out = {}
 

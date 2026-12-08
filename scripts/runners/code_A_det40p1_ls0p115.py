@@ -13,15 +13,15 @@ _project_root = Path(__file__).resolve().parent.parent
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
-from bott.utils import add_poisson_noise
+from bott.legacy.utils import add_poisson_noise
 import torch
 from botorch.exceptions import InputDataWarning
 
-from bott.optimization import run_one_trial, parse
-from bott.physics_models import simulate_cbed
-from bott.problem import OptimizationProblem
-from bott.io import load_img, load_tif
-from bott.utils import print_system_info, measure_bf_disk_radius
+from bott.legacy.optimization import run_one_trial, parse
+from bott.legacy.physics_models import simulate_cbed
+from bott.legacy.problem import OptimizationProblem
+from bott.legacy.io import load_img, load_tif
+from bott.legacy.utils import print_system_info, measure_bf_disk_radius
 
 from scipy import ndimage
 

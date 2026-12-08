@@ -3,7 +3,7 @@ import pytest
 from scipy.ndimage import gaussian_filter, rotate
 
 from bott.detector import Detector, fit_blur_sigma
-from bott.physics_models import resample_to_angular_grid
+from bott.legacy.physics_models import resample_to_angular_grid
 
 
 def blob(shape, center, sigma):

@@ -46,3 +46,11 @@ are from 2026-12-08 at commit `a270b95` (see `docs/reports/2026-12-08-bott-codeb
 | simulated_notfix.sub, STO38_notfix.sub | root | differ from the kept `.sub` only in SLURM partition and exclude lists |
 | bott_bott_syspath_shim__init__.py | bott/bott/__init__.py | `sys.path` shim used only by `run.sub`; replaced by `pip install -e .` |
 | todos.txt | root | both items superseded (detector angle is validated by the config loader; intensity normalisation is explicit) |
+
+## 2026-12-08: legacy modules
+
+* `bott/physics_models.py`, `problem.py`, `optimization.py`, `utils.py`, `io.py` moved to `bott/legacy/`. Only the
+  golden parity tests, `scripts/runners/` and `archive/runners/` import them. `bott/reduction.py` now holds the two
+  mask helpers it used from `utils.py`.
+* `bott/visualization.py` -> `archive/pending_removal/`: it imports `.metrics`, a module that does not exist, so it
+  could not be imported before the refactor either.

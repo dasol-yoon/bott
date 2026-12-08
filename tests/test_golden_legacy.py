@@ -10,8 +10,8 @@ GOLD = mg.OUT
 
 
 def test_old_bo_loop_reproduces_golden_proposals():
-    from bott.problem import OptimizationProblem
-    from bott.optimization import run_one_trial
+    from bott.legacy.problem import OptimizationProblem
+    from bott.legacy.optimization import run_one_trial
     from scipy.ndimage import gaussian_filter
     g = np.load(GOLD / "bo_fake.npz")
     gt = torch.tensor(gaussian_filter(mg.fake_physics(*g["truth"]), 1.0))
@@ -36,7 +36,7 @@ def test_old_bo_loop_reproduces_golden_proposals():
 @pytest.mark.slow
 @pytest.mark.skipif(not gpu_available(), reason="needs a GPU")
 def test_old_simulate_cbed_reproduces_golden():
-    from bott.physics_models import simulate_cbed
+    from bott.legacy.physics_models import simulate_cbed
     g = np.load(GOLD / "sim_code_A.npz")
     t, tx, ty = g["points"][1]
     out = simulate_cbed(t, tx, ty, dict(mg.CODE_A), device_simu="gpu", scan_coords=mg.SCAN)

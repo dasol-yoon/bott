@@ -26,7 +26,7 @@ SCAN = [[35, 35], [40, 40]]
 
 
 def golden_sim():
-    from bott.physics_models import simulate_cbed
+    from bott.legacy.physics_models import simulate_cbed
     import abtem
     raw, res = [], []
     for t, tx, ty in POINTS:
@@ -43,7 +43,7 @@ def golden_sim_commensurate():
 
     The new Simulator only supports commensurate slicing, so this is the set the exact old->new mapping is tested on.
     """
-    from bott.physics_models import simulate_cbed
+    from bott.legacy.physics_models import simulate_cbed
     raw = []
     for t, tx, ty in POINTS:
         p = dict(CODE_A, vertical_sampling=7.73394931 / 2)
@@ -60,8 +60,8 @@ def fake_physics(thickness, tilt_x, tilt_y, device_simu=None, params_abtem=None,
 
 
 def golden_bo():
-    from bott.problem import OptimizationProblem
-    from bott.optimization import run_one_trial
+    from bott.legacy.problem import OptimizationProblem
+    from bott.legacy.optimization import run_one_trial
     truth = (180.0, 2.0, -3.0)
     from scipy.ndimage import gaussian_filter
     gt = torch.tensor(gaussian_filter(fake_physics(*truth), 1.0))

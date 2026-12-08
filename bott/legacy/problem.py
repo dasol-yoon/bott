@@ -10,11 +10,11 @@ from botorch.test_functions.synthetic import SyntheticTestFunction
 from tifffile import imread, imwrite
 from torch import Tensor
 
-from bott.io import load_tif
+from bott.legacy.io import load_tif
 from bott.loss import LossFunction
-from bott.physics_models import simulate_cbed
+from bott.legacy.physics_models import simulate_cbed
 from bott.reduction import ReductionFunction
-from bott.utils import make_output_filenm, normalize
+from bott.legacy.utils import make_output_filenm, normalize
 import numpy as np
 
 

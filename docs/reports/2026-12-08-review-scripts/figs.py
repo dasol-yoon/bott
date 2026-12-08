@@ -5,9 +5,9 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from scipy import ndimage
 sys.path.insert(0, '.')
-from bott.io import load_tif
-from bott.utils import measure_bf_disk_radius
-from bott.physics_models import resample_to_angular_grid
+from bott.legacy.io import load_tif
+from bott.legacy.utils import measure_bf_disk_radius
+from bott.legacy.physics_models import resample_to_angular_grid
 import abtem
 
 SP = os.environ.get('BOTT_SCRATCH', '/tmp') + '/'

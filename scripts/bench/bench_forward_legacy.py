@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 REPO = Path(__file__).resolve().parents[2]; sys.path.insert(0, str(REPO))
 from tests.golden.make_golden import CODE_A, SCAN
-from bott.physics_models import simulate_cbed
+from bott.legacy.physics_models import simulate_cbed
 import cupy as cp
 
 CFG = {"code_A": dict(CODE_A),

@@ -1,6 +1,77 @@
 import torch
 
-from bott.utils import create_circular_mask, quadrant_masks_from_inv
+
+
+def create_circular_mask(
+    height: int,
+    width: int,
+    radius: float = 0.3,  # Radius as a fraction of min(height, width)
+    center: tuple = None,
+    device = None
+) -> torch.Tensor:
+    """
+    Create a circular binary mask.
+
+    Args:
+        height: Height of the mask.
+        width: Width of the mask.
+        radius: Radius of the circle as a fraction of the minimum dimension.
+        center: Center coordinates (y, x) of the circle. If None, uses the center of the image.
+        device: Device to create the mask on. If None, uses default device.
+
+    Returns:
+        A binary mask tensor where True indicates pixels inside the circle.
+    """
+    if center is None:
+        center = (height / 2, width / 2)
+    
+    # Create a meshgrid for the mask
+    y, x = torch.meshgrid(
+        torch.arange(height, device=device),
+        torch.arange(width, device=device),
+        indexing='ij'
+    )
+    
+    # Calculate distance from center for each pixel
+    distance = torch.sqrt((y - center[0])**2 + (x - center[1])**2)
+    
+    # Create the circular mask
+    r = min(height, width) * radius
+    mask = distance <= r
+    
+    return mask
+
+
+
+def quadrant_masks_from_inv(inv_mask: torch.Tensor):
+    """
+    Given a 2D boolean mask where True = outside circle (H, W),
+    return four 2D boolean masks (TL, TR, BL, BR) restricted to inv_mask.
+
+    Tie-break:
+      - Left:  x < W//2, Right: x >= W//2
+      - Top:   y < H//2, Bottom: y >= H//2
+    """
+    H, W = inv_mask.shape
+    device = inv_mask.device
+
+    # y: rows, x: cols
+    y, x = torch.meshgrid(
+        torch.arange(H, device=device),
+        torch.arange(W, device=device),
+        indexing='ij'
+    )
+
+    left   = x <  (W // 2)
+    right  = x >= (W // 2)
+    top    = y <  (H // 2)
+    bottom = y >= (H // 2)
+
+    tl = inv_mask & top    & left
+    tr = inv_mask & top    & right
+    bl = inv_mask & bottom & left
+    br = inv_mask & bottom & right
+    return tl, tr, bl, br
 
 
 class ReductionFunction(torch.nn.Module):

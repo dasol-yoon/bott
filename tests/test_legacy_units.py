@@ -3,10 +3,10 @@ import numpy as np
 import pytest
 import torch
 
-from bott.physics_models import resample_to_angular_grid
-from bott.utils import measure_bf_disk_radius
+from bott.legacy.physics_models import resample_to_angular_grid
+from bott.legacy.utils import measure_bf_disk_radius
 from bott.reduction import get_square_tiles
-from bott.optimization import solve
+from bott.legacy.optimization import solve
 from bott.loss import SSE
 
 

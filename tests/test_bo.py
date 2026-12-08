@@ -42,7 +42,7 @@ def test_tile_scale_auto_uses_actual_tile_sizes():
 
 
 def test_solve_eps_delta_matches_legacy():
-    from bott.optimization import solve
+    from bott.legacy.optimization import solve
     p = torch.tensor([[10.0], [1.0], [5.0], [0.2]], dtype=torch.float64)
     q = torch.tensor([[1.0], [1.0], [0.0], [3.0]], dtype=torch.float64)
     for a, b in zip(solve_eps_delta(p, q, 10, 0.5), solve(p, q, 10, 0.5)):
