@@ -56,7 +56,7 @@ def main():
                     c, inf = zone_axis_position(img, center, R, method=meth, mrad_per_px=mpp)
                     row[meth] = (c * mpp).tolist()
                     row[meth + "_score"] = inf["best"]
-                    row[meth + "_z"], row[meth + "_edge"] = significance(inf["score"])
+                    row[meth + "_z"], row[meth + "_edge"], row[meth + "_prom"] = significance(inf["score"])
                     row[meth + "_s"] = round(time.time() - t0, 3)
                 rows.append(row)
                 if a.save_patterns:

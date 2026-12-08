@@ -51,19 +51,45 @@ def test_symmetry_centre_recovered():
     assert np.hypot(*(got - (np.asarray(c) - CEN))) < 0.6
 
 
+def test_significance_edge_counts_the_circular_search_boundary():
+    """The symmetry map is NaN outside a circular search region; a maximum on that circle is not a found centre."""
+    yy, xx = np.indices((81, 81)) - 40.0
+    S = np.where(np.hypot(yy, xx) <= 38, 0.0, np.nan)
+    rng = np.random.default_rng(1)
+    S = S + 0.01 * rng.normal(size=S.shape)
+    edge_peak = S.copy(); edge_peak[40, 78] = 1.0
+    mid_peak = S.copy(); mid_peak[45, 35] = 1.0
+    assert laue.significance(edge_peak)[1] <= 1
+    assert laue.significance(mid_peak)[1] >= 30
+
+
+def test_prominence_separates_one_isolated_peak_from_competing_ones():
+    yy, xx = np.indices((61, 61), dtype=float)
+    rng = np.random.default_rng(2)
+    noise = 0.05 * rng.normal(size=yy.shape)
+    bump = lambda y, x, a: a * np.exp(-0.5 * ((yy - y) ** 2 + (xx - x) ** 2) / 2.0 ** 2)
+    z1, _, p1 = laue.significance(noise + bump(30, 30, 1.0))
+    z2, _, p2 = laue.significance(noise + bump(30, 30, 1.0) + bump(12, 45, 0.95))
+    assert p1 > 3 and p2 < 1.2 and z2 > laue.Z_MIN              # z alone cannot tell them apart
+
+
 @pytest.mark.slow
 @pytest.mark.skipif(not gpu_available(), reason="needs a GPU")
-@pytest.mark.parametrize("tilt", [(-1.56, -8.86), (-8.86, 1.56)])
-def test_sign_against_forward_model(tilt):
-    """The zone-axis position of a simulated pattern sits at SIGN * (tilt_y, tilt_x) in the detector frame. Static
-    patterns are mostly too weak for the arc fit (scripts/calibrate/laue_validation.py); these two 9-mrad, 500-A cases
-    resolve cleanly and fix the sign (the -tilt hypothesis is ~18 mrad away)."""
+@pytest.mark.parametrize("tilt", [(0.695, 3.939), (3.939, -0.695)])
+def test_symmetry_sign_against_phonon_forward_model(tilt):
+    """The 2-fold symmetry centre of a simulated (frozen-phonon, 400 A) pattern sits at SIGN * (tilt_y, tilt_x) in the
+    detector frame; -tilt is ~8 mrad away. Static patterns lack the Kikuchi texture the estimator reads, and the
+    concentric-arc estimator flips with a 0.05 px change of the centre, so neither fixes the sign
+    (docs/reports/2026-12-08-bott-round7-report)."""
     from bott.config import load_config
     from bott.pipeline import Problem
-    cfg = load_config(REPO / "configs/si_1758.yaml", ["simulation.engine=cupy", "simulation.thickness.max_A=510",
-                                                      "bo.params.thickness_A=[20,510]"])
+    cfg = load_config(REPO / "configs/si_1758.yaml", ["simulation.engine=cupy", "simulation.thickness.max_A=410",
+                                                      "bo.params.thickness_A=[20,410]",
+                                                      "specimen.frozen_phonons.enabled=true",
+                                                      "specimen.frozen_phonons.sigmas=0.076"])
     pr = Problem(cfg)
-    P, t = pr.fm.stack(*tilt, 94.21, t_stop=510)
-    img = P[int(np.argmin(abs(t - 500)))]
-    ty, tx, _ = laue.estimate_tilt(img, pr.fm.det.center, 30.0 / pr.fm.det.s, pr.fm.det.s, method="laue")
-    assert np.hypot(ty - tilt[0], tx - tilt[1]) < 1.5
+    P, t = pr.fm.stack(*tilt, 94.21, t_stop=410)
+    img = P[int(np.argmin(abs(t - 400)))]
+    ty, tx, info = laue.estimate_tilt(img, pr.fm.det.center, 30.0 / pr.fm.det.s, pr.fm.det.s, method="symmetry")
+    assert np.hypot(ty - tilt[0], tx - tilt[1]) < 1.0
+    assert info["edge_steps"] >= laue.EDGE_PX

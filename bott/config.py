@@ -73,11 +73,12 @@ DEFAULTS = {
         "n_init": 7,
         "max_iter": 50,
         "manual_init": [],
-        # Initial tilt from the PACBED's Laue-arc geometry (bott/laue.py): none | laue | symmetry | auto. The tilt
-        # bounds become estimate +- tilt_init_halfwidth_mrad (inside bo.params), and the estimate is the first point.
+        # Initial tilt from the PACBED's zone-axis centre (bott/laue.py): none | laue (concentric arcs; unstable on
+        # real data) | symmetry (2-fold centre) | auto (= symmetry, with the fallback below when the gate fails). The
+        # tilt bounds become estimate +- tilt_init_halfwidth_mrad (inside bo.params); the estimate is the first point.
         "tilt_init": "none",
         "tilt_init_halfwidth_mrad": 4.0,
-        "tilt_init_fallback_mrad": None,   # auto without arcs: null = keep bo.params | v = tilt bounds +-v (inside them)
+        "tilt_init_fallback_mrad": None,   # auto without a centre: null = keep bo.params | v = tilt bounds +-v (inside them)
         "trial": 0,
         "thickness_mode": "profile",        # direct | profile (thickness from the exit-plane stack, Stage 5b)
         "reduction": {"type": "square", "num_tiles": 3},

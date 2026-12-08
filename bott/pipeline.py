@@ -54,14 +54,18 @@ class Problem:
                               f"{self.theta_period:g} deg: the loss has equivalent minima", UserWarning)
 
     def _init_tilt_from_pattern(self, method, halfwidth):
-        """Narrow the tilt bounds to the Laue-arc estimate +- halfwidth (kept inside bo.params) and seed BO with it."""
+        """Narrow the tilt bounds to the zone-axis estimate +- halfwidth (kept inside bo.params) and seed BO with it.
+
+        ``auto`` reads the 2-fold symmetry centre (the concentric-arc fit is unstable on real data, round 7) and falls
+        back to +- bo.tilt_init_fallback_mrad when the estimate fails the significance gate."""
         from bott.laue import estimate_tilt
         e = self.exp
         R = float(self.cfg["calibration"]["convergence_angle_mrad"]) / e.mrad_per_px
         ty, tx, info = estimate_tilt(e.pattern, e.center_px, R, e.mrad_per_px,
-                                     method="laue" if method == "auto" else method)
+                                     method="symmetry" if method == "auto" else method)
         self.tilt_init = {"method": info["method"], "tilt_y_mrad": ty, "tilt_x_mrad": tx, "score": info["best"],
-                          "z": info["z"], "significant": info["significant"], "zone_axis_mrad": info["zone_axis_mrad"],
+                          "z": info["z"], "edge_steps": info["edge_steps"],
+                          "prominence": info["prominence"], "significant": info["significant"], "zone_axis_mrad": info["zone_axis_mrad"],
                           "halfwidth_mrad": halfwidth, "used": False}
         if method == "auto" and not info["significant"]:
             fb = self.cfg["bo"]["tilt_init_fallback_mrad"]
@@ -71,7 +75,8 @@ class Problem:
                         i = self.names.index(k)
                         self.bounds[i] = (max(self.bounds[i][0], -float(fb)), min(self.bounds[i][1], float(fb)))
             self.tilt_init["bounds"] = [list(b) for b in self.bounds]
-            log.info(f"tilt init: no Laue arcs (z = {info['z']:.1f}); tilt bounds {self.bounds}")
+            log.info(f"tilt init: no zone-axis centre (z = {info['z']:.1f}, edge {info['edge_steps']}, "
+                     f"prominence {info['prominence']:.2f}); tilt bounds {self.bounds}")
             return
         self.tilt_init["used"] = True
         est = {"tilt_y_mrad": ty, "tilt_x_mrad": tx}

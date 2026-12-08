@@ -73,9 +73,11 @@ def test_run_writes_checkpoint_profile_curve_and_resumes(problem, tmp_path):
     assert res2.X.shape[0] == 5
 
 
-def test_tilt_init_narrows_bounds_and_seeds_bo(problem):
-    """bo.tilt_init: laue centres a +-halfwidth window (inside bo.params) on the estimate and puts it first; auto keeps
-    the configured bounds when no Laue arcs are found (this 1-mrad target has none)."""
+def test_tilt_init_narrows_bounds_and_seeds_bo(problem, monkeypatch):
+    """bo.tilt_init: a +-halfwidth window (inside bo.params) centred on the estimate, which goes first. auto reads the
+    2-fold centre; on this thin (60 A) static target it is pulled toward the disk centre (about -0.1, -0.1) but the
+    window still holds the truth (1, -2). When the significance gate fails, auto applies the fallback bounds."""
+    from bott import laue
     from bott.pipeline import Problem
     cfg = load_config(REPO / "configs/si_1758.yaml", OVR + ["bo.tilt_init=laue", "bo.tilt_init_halfwidth_mrad=3"])
     pr = Problem(cfg, exp=problem.exp, forward=problem.fm)
@@ -87,7 +89,15 @@ def test_tilt_init_narrows_bounds_and_seeds_bo(problem):
         assert lo - 1e-9 <= pr.manual_init[0][pr.names.index(k)] <= hi + 1e-9
     cfg = load_config(REPO / "configs/si_1758.yaml", OVR + ["bo.tilt_init=auto"])
     pa = Problem(cfg, exp=problem.exp, forward=problem.fm)
-    assert not pa.tilt_init["used"] and pa.bounds == problem.bounds and pa.manual_init == []
+    assert pa.tilt_init["method"] == "symmetry" and pa.tilt_init["used"]
+    for k in ("tilt_y_mrad", "tilt_x_mrad"):
+        lo, hi = pa.bounds[pa.names.index(k)]
+        assert lo < TRUTH[k] < hi and hi - lo == pytest.approx(8.0)
+        assert pa.manual_init[0][pa.names.index(k)] == pytest.approx(pa.tilt_init[k])
+    monkeypatch.setattr(laue, "Z_MIN", 1e9)                     # force "no centre found"
+    cfg = load_config(REPO / "configs/si_1758.yaml", OVR + ["bo.tilt_init=auto"])
+    pn = Problem(cfg, exp=problem.exp, forward=problem.fm)
+    assert not pn.tilt_init["used"] and pn.bounds == problem.bounds and pn.manual_init == []
     cfg = load_config(REPO / "configs/si_1758.yaml", OVR + ["bo.tilt_init=auto", "bo.tilt_init_fallback_mrad=3"])
     pf = Problem(cfg, exp=problem.exp, forward=problem.fm)
     assert not pf.tilt_init["used"]

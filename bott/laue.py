@@ -26,6 +26,7 @@ The estimate seeds the BO (``bo.tilt_init: laue``); it is not a measurement.
 from __future__ import annotations
 
 import numpy as np
+from scipy import ndimage
 from scipy.ndimage import gaussian_filter
 from scipy.signal import fftconvolve
 
@@ -169,31 +170,49 @@ def zone_axis_position(img, center, bf_radius_px, method="laue", search_mrad=40.
 
 
 # Detector-frame zone-axis position c (row, col) -> BOTT object tilt (tilt_y, tilt_x): c = SIGN * (tilt_y, tilt_x).
-# Read off simulated patterns of known tilt (scripts/calibrate/laue_validation.py; tests/test_laue.py).
+# Fixed by frozen-phonon simulations of known tilt (method symmetry, tests/test_laue.py) and by the BO fits of Si
+# 1758/1804-1808 (same sign on both axes; -1 would put the estimate 9-10 mrad from them). Static patterns cannot fix it.
 SIGN = 1.0
 # Arcs present: peak of the concentricity map this many robust standard deviations above its median, and at least
 # EDGE_PX inside the search box. Session 2026-09-09: z = 6.8-14 for the visibly tilted 1816-1822, <= 4.8 otherwise.
-Z_MIN, EDGE_PX = 6.0, 5
+Z_MIN, EDGE_PX, PROM_MIN = 6.0, 5, 1.6
 
 
-def significance(score_map):
-    """(z, distance of the peak from the map edge in grid steps) of a score map."""
+def significance(score_map, sep_steps=5):
+    """(z, edge, prominence) of a score map's maximum.
+
+    z: (max - median) / MAD. edge: distance of the peak, in grid steps, from the nearest cell outside the searched
+    region (NaN, or the array border), so a maximum on a circular search boundary counts as at the edge.
+    prominence: (max - median) / (runner-up - median), the runner-up being the best cell >= ``sep_steps`` away from
+    the peak. A real zone axis gives one isolated peak; noise or a pattern without arcs gives several of similar
+    height (Si session 20260909: 1.1-1.5 for sets whose maximum sits on the search boundary, 2.1-4.4 for clear ones).
+    """
     S = np.asarray(score_map, float)
+    fin = np.isfinite(S)
     med = np.nanmedian(S)
     mad = 1.4826 * np.nanmedian(np.abs(S - med)) + 1e-12
     i, j = np.unravel_index(np.nanargmax(S), S.shape)
-    return float((np.nanmax(S) - med) / mad), int(min(i, j, S.shape[0] - 1 - i, S.shape[1] - 1 - j))
+    inside = np.pad(fin, 1, constant_values=False)
+    edge = int(ndimage.distance_transform_edt(inside)[i + 1, j + 1]) - 1
+    yy, xx = np.indices(S.shape)
+    far = fin & (np.maximum(abs(yy - i), abs(xx - j)) >= sep_steps)
+    second = S[far].max() if far.any() else med
+    prom = float((S[i, j] - med) / max(second - med, 1e-12))
+    return float((S[i, j] - med) / mad), edge, prom
 
 
 def estimate_tilt(img, center, bf_radius_px, mrad_per_px, method="laue", search_mrad=40.0):
     """Detector-frame object tilt (tilt_y, tilt_x) in mrad from the Laue-arc (or 2-fold) centre of a PACBED.
 
-    ``info['significant']`` says whether arcs were found (method laue: z >= Z_MIN and the peak >= EDGE_PX inside the
-    search box); without arcs the position is meaningless and callers should keep their own prior."""
+    ``info['significant']`` says whether a centre was found: z >= Z_MIN, the peak >= EDGE_PX steps inside the searched
+    region and prominence >= PROM_MIN over the runner-up (see :func:`significance`); otherwise the position is
+    meaningless and callers should keep their own prior. On the Si session of 2026-09-09 the gate passes 15/32 sets
+    with method symmetry and 1/32 with laue; on simulations it passes 2/34 frozen-phonon cases (both right) and
+    rejects every static one."""
     c_px, info = zone_axis_position(img, center, bf_radius_px, method=method, search_mrad=search_mrad,
                                     mrad_per_px=mrad_per_px)
     c = c_px * mrad_per_px
-    z, edge = significance(info["score"])
-    info.update({"method": method, "zone_axis_mrad": c.tolist(), "z": z, "edge_steps": edge,
-                 "significant": bool(z >= Z_MIN and edge >= EDGE_PX)})
+    z, edge, prom = significance(info["score"])
+    info.update({"method": method, "zone_axis_mrad": c.tolist(), "z": z, "edge_steps": edge, "prominence": prom,
+                 "significant": bool(z >= Z_MIN and edge >= EDGE_PX and prom >= PROM_MIN)})
     return float(SIGN * c[0]), float(SIGN * c[1]), info

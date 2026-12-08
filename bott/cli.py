@@ -48,7 +48,8 @@ def main(argv=None):
     if pr.tilt_init is not None:
         ti = pr.tilt_init
         print(f"tilt init ({ti['method']}): ({ti['tilt_y_mrad']:+.2f}, {ti['tilt_x_mrad']:+.2f}) mrad, z = {ti['z']:.1f}, "
-              f"{'arcs found, used' if ti['used'] else 'no arcs, not used'}")
+              f"edge {ti['edge_steps']}, prominence {ti['prominence']:.2f}: "
+              f"{'centre found, used' if ti['used'] else 'no centre, not used'}; tilt bounds {ti['bounds']}")
     if a.command == "check":
         print(f"results would go to {run_dir(cfg)}")
         return 0
