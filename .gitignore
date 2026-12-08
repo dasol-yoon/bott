@@ -15,3 +15,10 @@ old_file/
 run_4.sub
 run_8.sub
 output_experimental/
+
+# macOS metadata
+.DS_Store
+._*
+# python / test caches
+*.egg-info/
+.pytest_cache/

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bott"
+version = "0.2.0.dev0"
+description = "Bayesian-optimised thickness, tilt and in-plane rotation from PACBED"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "torch", "botorch", "gpytorch", "abtem", "ase", "tifffile", "h5py", "pyyaml", "spglib", "matplotlib"]
+
+[project.scripts]
+bott-run = "bott.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["bott*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: needs a GPU and/or minutes of runtime"]
+addopts = "-m 'not slow'"

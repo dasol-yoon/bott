@@ -1,11 +1,8 @@
-import sys
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-if str(REPO) not in sys.path:  # Stage 1 replaces this with `pip install -e .`
-    sys.path.insert(0, str(REPO))
 
 
 def pytest_configure(config):

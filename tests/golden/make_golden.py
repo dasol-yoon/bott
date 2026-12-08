@@ -14,7 +14,7 @@ sys.path.insert(0, str(REPO))
 OUT = Path(__file__).resolve().parent
 
 CODE_A = {
-    "path_crystal": str(REPO / "data/one_layer_Si_110_77A.cif"),
+    "path_crystal": str(REPO / "data/si/legacy/one_layer_Si_110_77A.cif"),
     "potential_extent_x": 77.3, "potential_extent_y": 77.3, "lateral_sampling": 0.115, "vertical_sampling": 3.8,
     "potential_parametrization": "lobato", "potential_projection": "finite", "vac_x": 0,
     "random_seed": 42, "use_frozen_phonon": False, "num_phonon_configs": 20, "phonon_sigma": {"Si": 0.1},

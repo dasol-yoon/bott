@@ -33,7 +33,7 @@ if [ -n "$eps_c" ]; then
     eps_c_arg="--eps_c $eps_c"
 fi
 
-/home/pb482/miniconda3/envs/bott/bin/python ./runner_file/code_A_det40p1_ls0p115.py \
+/home/pb482/miniconda3/envs/bott/bin/python ./scripts/runners/code_A_det40p1_ls0p115.py \
     --trial $trial \
     --algo $algo \
     --num_iter $num_iter \

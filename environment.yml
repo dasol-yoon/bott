@@ -1,17 +1,25 @@
+# BOTT environment, verified 2026-12-08 on Linux (NVIDIA driver 580 / CUDA 13, RTX 5000 Ada) and used on altas.
+#   conda env create -f environment.yml && conda activate bott && pip install -e .
+# cuda-nvcc provides libNVVM, which abTEM's numba.cuda kernels need on GPU ("libNVVM cannot be found" otherwise).
 name: bott
 channels:
-  - pytorch
-  - nvidia
   - conda-forge
-  - defaults
 dependencies:
-  - abtem
-  - botorch=0.13
-  - cupy
-  - gpytorch
-  - matplotlib
   - python=3.11
-  - pytorch-cuda=12.1
-  - pytorch=2.1.0
-  - tifffile
-  - ipykernel
+  - pip
+  - cuda-nvcc
+  - cuda-version=12.4
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu124
+      - torch==2.5.1
+      - botorch==0.13.0
+      - gpytorch==1.14
+      - abtem==1.0.12
+      - cupy-cuda12x
+      - tifffile
+      - h5py
+      - pyyaml
+      - spglib
+      - scikit-image
+      - matplotlib
+      - pytest
