@@ -73,6 +73,11 @@ DEFAULTS = {
         "n_init": 7,
         "max_iter": 50,
         "manual_init": [],
+        # Initial tilt from the PACBED's Laue-arc geometry (bott/laue.py): none | laue | symmetry | auto. The tilt
+        # bounds become estimate +- tilt_init_halfwidth_mrad (inside bo.params), and the estimate is the first point.
+        "tilt_init": "none",
+        "tilt_init_halfwidth_mrad": 4.0,
+        "tilt_init_fallback_mrad": None,   # auto without arcs: null = keep bo.params | v = tilt bounds +-v (inside them)
         "trial": 0,
         "thickness_mode": "profile",        # direct | profile (thickness from the exit-plane stack, Stage 5b)
         "reduction": {"type": "square", "num_tiles": 3},
@@ -199,6 +204,8 @@ def validate(cfg: dict) -> dict:
     for k in ("thickness_A", "tilt_y_mrad", "tilt_x_mrad"):
         if cfg["bo"]["params"][k] is None:
             raise ConfigError(f"bo.params.{k} is required")
+    if cfg["bo"]["tilt_init"] not in ("none", "laue", "symmetry", "auto"):
+        raise ConfigError(f"bo.tilt_init must be none, laue, symmetry or auto, got {cfg['bo']['tilt_init']!r}")
     sm = cfg["simulation"]
     if sm["engine"] not in ("abtem", "cupy"):
         raise ConfigError(f"simulation.engine must be abtem or cupy, got {sm['engine']!r}")

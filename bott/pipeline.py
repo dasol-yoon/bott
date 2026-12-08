@@ -42,12 +42,52 @@ class Problem:
         self.bounds = [tuple(float(v) for v in p[k]) for k in self.names]
         self.t_range = tuple(float(v) for v in p["thickness_A"])
         self.theta0 = float(cfg["calibration"]["inplane_rotation_deg"])
+        self.tilt_init = None
+        self.manual_init = [list(map(float, m)) for m in b["manual_init"]]
+        if b["tilt_init"] != "none":
+            self._init_tilt_from_pattern(b["tilt_init"], float(b["tilt_init_halfwidth_mrad"]))
         self.theta_period = theta_period_deg(self.fm.sim.cell, cfg["specimen"]["rotation_symmetry_order"])
         if p.get("inplane_rotation_deg") is not None:
             lo, hi = p["inplane_rotation_deg"]
             if hi - lo > self.theta_period + 1e-9:
                 warnings.warn(f"bo.params.inplane_rotation_deg spans {hi - lo:g} deg, more than the symmetry period "
                               f"{self.theta_period:g} deg: the loss has equivalent minima", UserWarning)
+
+    def _init_tilt_from_pattern(self, method, halfwidth):
+        """Narrow the tilt bounds to the Laue-arc estimate +- halfwidth (kept inside bo.params) and seed BO with it."""
+        from bott.laue import estimate_tilt
+        e = self.exp
+        R = float(self.cfg["calibration"]["convergence_angle_mrad"]) / e.mrad_per_px
+        ty, tx, info = estimate_tilt(e.pattern, e.center_px, R, e.mrad_per_px,
+                                     method="laue" if method == "auto" else method)
+        self.tilt_init = {"method": info["method"], "tilt_y_mrad": ty, "tilt_x_mrad": tx, "score": info["best"],
+                          "z": info["z"], "significant": info["significant"], "zone_axis_mrad": info["zone_axis_mrad"],
+                          "halfwidth_mrad": halfwidth, "used": False}
+        if method == "auto" and not info["significant"]:
+            fb = self.cfg["bo"]["tilt_init_fallback_mrad"]
+            if fb is not None:
+                for k in ("tilt_y_mrad", "tilt_x_mrad"):
+                    if k in self.names:
+                        i = self.names.index(k)
+                        self.bounds[i] = (max(self.bounds[i][0], -float(fb)), min(self.bounds[i][1], float(fb)))
+            self.tilt_init["bounds"] = [list(b) for b in self.bounds]
+            log.info(f"tilt init: no Laue arcs (z = {info['z']:.1f}); tilt bounds {self.bounds}")
+            return
+        self.tilt_init["used"] = True
+        est = {"tilt_y_mrad": ty, "tilt_x_mrad": tx}
+        for k, v in est.items():
+            if k not in self.names:
+                continue
+            i = self.names.index(k)
+            lo, hi = self.bounds[i]
+            w = min(halfwidth, (hi - lo) / 2)
+            c = min(max(v, lo + w), hi - w)                   # the window stays inside the configured range
+            self.bounds[i] = (c - w, c + w)
+        x0 = [min(max(est.get(k, self.theta0 if k == "inplane_rotation_deg" else 0.0), lo), hi)
+              for k, (lo, hi) in zip(self.names, self.bounds)]
+        self.manual_init = [x0] + self.manual_init
+        self.tilt_init["bounds"] = [list(b) for b in self.bounds]
+        log.info(f"tilt init ({method}): ({ty:+.2f}, {tx:+.2f}) mrad -> bounds {self.bounds}")
 
     def full_params(self, x):
         d = dict(zip(self.names, [float(v) for v in x]))
@@ -98,10 +138,10 @@ def run(cfg, problem=None):
     log.info(f"BO {b['algo']} trial {trial}: params {pr.names} bounds {pr.bounds} -> {out}")
     meta = {"names": pr.names, "bounds": pr.bounds, "theta0": pr.theta0, "theta_period_deg": pr.theta_period,
             "profile": pr.profile, "t_range": pr.t_range, "exp_info": pr.exp.info, "mrad_per_px": pr.exp.mrad_per_px,
-            "blur_sigma_px": pr.fm.det.sigma, "config": cfg}
+            "blur_sigma_px": pr.fm.det.sigma, "tilt_init": pr.tilt_init, "config": cfg}
     res = run_bo(pr.evaluate, pr.names, pr.bounds, pr.objective, algo=b["algo"], trial=trial, n_init=b["n_init"],
                  max_iter=b["max_iter"], eicf=b["eicf"], fixed_noise=b["gp"]["fixed_noise"],
-                 manual_init=b["manual_init"], checkpoint=out / f"trial_{trial}.pt", device=b["device"],
+                 manual_init=pr.manual_init, checkpoint=out / f"trial_{trial}.pt", device=b["device"],
                  extra_meta=meta)
     best = res.best()
     best = {**pr.full_params([best[k] for k in pr.names]), **{k: v for k, v in best.items() if k != "profile"}}

@@ -71,3 +71,25 @@ def test_run_writes_checkpoint_profile_curve_and_resumes(problem, tmp_path):
     res2, _, _ = run(deep_merge(cfg, {"bo": {"max_iter": 5}}), problem=pr)       # resumes: 4 -> 5
     np.testing.assert_allclose(res2.X[:4].numpy(), res.X.numpy())
     assert res2.X.shape[0] == 5
+
+
+def test_tilt_init_narrows_bounds_and_seeds_bo(problem):
+    """bo.tilt_init: laue centres a +-halfwidth window (inside bo.params) on the estimate and puts it first; auto keeps
+    the configured bounds when no Laue arcs are found (this 1-mrad target has none)."""
+    from bott.pipeline import Problem
+    cfg = load_config(REPO / "configs/si_1758.yaml", OVR + ["bo.tilt_init=laue", "bo.tilt_init_halfwidth_mrad=3"])
+    pr = Problem(cfg, exp=problem.exp, forward=problem.fm)
+    ti = pr.tilt_init
+    assert ti["used"]
+    for k, est in (("tilt_y_mrad", ti["tilt_y_mrad"]), ("tilt_x_mrad", ti["tilt_x_mrad"])):
+        lo, hi = pr.bounds[pr.names.index(k)]
+        assert hi - lo == pytest.approx(6.0) and -10 <= lo and hi <= 10
+        assert lo - 1e-9 <= pr.manual_init[0][pr.names.index(k)] <= hi + 1e-9
+    cfg = load_config(REPO / "configs/si_1758.yaml", OVR + ["bo.tilt_init=auto"])
+    pa = Problem(cfg, exp=problem.exp, forward=problem.fm)
+    assert not pa.tilt_init["used"] and pa.bounds == problem.bounds and pa.manual_init == []
+    cfg = load_config(REPO / "configs/si_1758.yaml", OVR + ["bo.tilt_init=auto", "bo.tilt_init_fallback_mrad=3"])
+    pf = Problem(cfg, exp=problem.exp, forward=problem.fm)
+    assert not pf.tilt_init["used"]
+    for k in ("tilt_y_mrad", "tilt_x_mrad"):
+        assert pf.bounds[pf.names.index(k)] == (-3.0, 3.0)
