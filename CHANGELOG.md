@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026.12.08 round 7 (branch chl-dev-s7-fastsim)
+- `simulation.engine: cupy` (`bott/fastsim.py`): Dask-free multislice in the quanpty style. Transmission functions
+  are built once; detection reads the exit planes in Fourier space. It matches abTEM to rel. 1e-4, is 13x faster at
+  600 A and uses 5.6x less memory (Si 1758 geometry, RTX 5000 Ada). `simulation.window_px` adds a tilt-following
+  probe window (exact when it covers the canvas; 512 px: +3.9 % loss, 1.5x faster).
+- `bo.tilt_init: none | laue | symmetry | auto`, with `tilt_init_halfwidth_mrad` and `tilt_init_fallback_mrad`:
+  - the zone-axis centre of the uncropped PACBED narrows the tilt bounds and seeds BO (`bott/laue.py`);
+  - `auto` uses the 2-fold symmetry centre, gated on z, the distance from the search boundary and the prominence
+    over the runner-up;
+  - the sign is fixed by frozen-phonon simulations and by the BO fits of Si 1758 and 1804-1808.
+- BF-disk edge fit: steepest radial fall-off with 3-MAD residual rejection. The half-maximum fit followed bright
+  bands outside the disk in strongly tilted patterns (R 30 -> 40 px, centre 10 px off).
+- `ExpData.full_pattern` / `full_center_px` hold the uncropped pattern.
+- Benchmark `scripts/bench/simulator_si.py`; validation `scripts/calibrate/laue_validation.py` and
+  `scripts/analysis/session_zone_axis.py`; schematic `scripts/analysis/laue_schematic.py`.
+
 ## 2026.12.08 (chl-dev refactor, branches chl-dev-s0 ... chl-dev-s6)
 - One convention everywhere (quanpty / PtyRAD): `(ky, kx)` patterns, PtyRAD object tilt `(tilt_y, tilt_x)`,
   theta > 0 counter-clockwise as displayed. `docs/conventions.md`; exact legacy mapping `legacy_to_new`.
