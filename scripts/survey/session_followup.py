@@ -44,17 +44,28 @@ def collect(results, trial=1):
     return rows
 
 
+def n_layers(t_A, slice_A=10.0, margin=1.2, lo=30, hi=72):
+    """PtyRAD slices to cover ``margin`` x the BOTT thickness (vacuum either side absorbs the rest), within [lo, hi].
+    Too thin an object compresses the residual slice lean, which is the tilt readout."""
+    return int(min(max(int(-(-margin * t_A // slice_A)), lo), hi))
+
+
 def cmd_ptyrad(a):
     base = yaml.safe_load(Path(a.template).read_text(encoding="utf-8"))
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     paths = []
     for r in collect(a.results, a.trial):
+        if a.only and r["name"] not in a.only:
+            continue
         p = yaml.safe_load(yaml.safe_dump(base))
         p["init_params"]["meas_params"]["path"] = r["pattern"]
         p["init_params"]["tilt_params"] = {"tilt_type": "all",
                                            "init_tilts": [[round(r["tilt_y_mrad"], 3), round(r["tilt_x_mrad"], 3)]]}
         p["hypertune_params"]["if_hypertune"] = False
+        if a.layers_auto:
+            dz = float(p["init_params"]["obj_slice_thickness"])
+            p["init_params"]["obj_Nlayer"] = n_layers(r["thickness_A"], dz, 1.2, a.layers_min, a.layers_max)
         p["recon_params"].update({"NITER": a.niter, "SAVE_ITERS": a.niter, "output_dir": str(out / r["name"]),
                                   "postfix": "tilt_bott"})
         f = out / f"params_{r['name']}.yaml"
@@ -146,6 +157,10 @@ def main():
     p.add_argument("--out-dir", required=True)
     p.add_argument("--niter", type=int, default=100)
     p.add_argument("--trial", type=int, default=1)
+    p.add_argument("--only", nargs="*", help="set names to write (e.g. s1835 s1837); default all")
+    p.add_argument("--layers-auto", action="store_true", help="obj_Nlayer from 1.2 x the BOTT thickness")
+    p.add_argument("--layers-min", type=int, default=30)
+    p.add_argument("--layers-max", type=int, default=72)
     s = sub.add_parser("summary")
     s.add_argument("--results", required=True)
     s.add_argument("--ptyrad-dir")
