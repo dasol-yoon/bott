@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## 2026.12.08 (chl-dev refactor, branches chl-dev-s0 ... chl-dev-s4)
+## 2026.12.08 (chl-dev refactor, branches chl-dev-s0 ... chl-dev-s6)
 - One convention everywhere (quanpty / PtyRAD): `(ky, kx)` patterns, PtyRAD object tilt `(tilt_y, tilt_x)`,
   theta > 0 counter-clockwise as displayed. `docs/conventions.md`; exact legacy mapping `legacy_to_new`.
 - YAML configs with `extends:`, `--set` overrides and explicit paths (`bott/config.py`); CLI `bott-run run|check`.
@@ -17,6 +17,10 @@ All notable changes to this project will be documented in this file.
 - In-plane rotation theta as an optional BO parameter; rotation order from the CIF via spglib (`bott/symmetry.py`).
 - BO loop (`bott/bo.py`) independent of the physics, named parameters, checkpoint/resume, `thickness_mode: profile`;
   reproduces the legacy EI / EICF proposals.
+- Probe-current drift: `experiment.dose` interpolates the vacuum counts in time between vacuum references (cold FEG).
+- Robust (Theil-Sen) slice-lean tilt readout of PtyRAD reconstructions (`scripts/calibrate/mep_reference.py`).
+- SLURM scripts pin OMP/MKL/OpenBLAS/numba threads to the allocated CPUs (altas does not bind jobs to cores).
+- Session survey generator (`scripts/survey/make_session_configs.py`).
 - Data and figures: quanpty synthetic PACBED, BOTT 4D data for a PtyRAD round trip, loss landscapes, convention
   figure, convergence plots (`scripts/`). Legacy notebooks and runners archived (`archive/`).
 
