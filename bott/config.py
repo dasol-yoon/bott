@@ -63,12 +63,12 @@ DEFAULTS = {
     "bo": {
         "params": {"thickness_A": [10.0, 500.0], "tilt_y_mrad": [-10.0, 10.0], "tilt_x_mrad": [-10.0, 10.0],
                    "inplane_rotation_deg": None},
-        "algo": "EICF",
+        "algo": "TS",
         "n_init": 7,
         "max_iter": 50,
         "manual_init": [],
         "trial": 0,
-        "thickness_mode": "direct",        # direct | profile (thickness from the exit-plane stack, Stage 5b)
+        "thickness_mode": "profile",        # direct | profile (thickness from the exit-plane stack, Stage 5b)
         "reduction": {"type": "square", "num_tiles": 3},
         "tile_scale": "auto",              # auto = sqrt(pixels of each tile) | float | list
         "loss": {"type": "SSE", "dp_pow": 1.0},

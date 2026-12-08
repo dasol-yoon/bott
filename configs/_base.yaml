@@ -18,10 +18,10 @@ postprocess:
   detector_blur: none
   intensity: {mode: vacuum_calibrated, scale: 1000.0}
 bo:
-  algo: EICF
+  algo: TS
   n_init: 7
   max_iter: 50
-  thickness_mode: direct
+  thickness_mode: profile
   reduction: {type: square, num_tiles: 3}
   tile_scale: auto
   loss: {type: SSE, dp_pow: 1.0}

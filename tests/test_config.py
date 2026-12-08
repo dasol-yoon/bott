@@ -51,3 +51,15 @@ def test_validation_errors(files, ov, msg):
 def test_absolute_path_kept(files):
     cfg = load_config(files / "configs/run.yaml", [f"experiment.pattern={files}/data/p.npy"])
     assert cfg["experiment"]["pattern"]["path"] == f"{files}/data/p.npy"
+
+
+def test_bo_defaults_are_thompson_sampling_in_profile_mode():
+    """Chosen from the benchmark (docs/reports/2026-12-08-bott-refactor-report): TS with thickness profiled over the
+    exit planes reached the cross-simulator floor in 3/3 synthetic trials with the smallest tilt/theta errors, and
+    matched EICF/EI on Si 1758 (loss 0.6712) at ~0.2 s per acquisition step."""
+    from pathlib import Path
+    import yaml
+    from bott.config import DEFAULTS
+    assert DEFAULTS["bo"]["algo"] == "TS" and DEFAULTS["bo"]["thickness_mode"] == "profile"
+    base = yaml.safe_load((Path(__file__).parents[1] / "configs" / "_base.yaml").read_text())
+    assert base["bo"]["algo"] == "TS" and base["bo"]["thickness_mode"] == "profile"

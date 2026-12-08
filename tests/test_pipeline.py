@@ -13,7 +13,7 @@ TRUTH = dict(thickness_A=60.0, tilt_y_mrad=1.0, tilt_x_mrad=-2.0, inplane_rotati
 
 OVR = ["experiment.preprocess.crop=[64,64]", "simulation.thickness.max_A=120", "specimen.extent_A=[30,30]",
         "postprocess.intensity.mode=sum", "bo.params.thickness_A=[10,120]", "calibration.inplane_rotation_deg=30",
-        "bo.params.inplane_rotation_deg=[0,60]", "bo.reduction.num_tiles=2"]
+        "bo.params.inplane_rotation_deg=[0,60]", "bo.reduction.num_tiles=2", "bo.thickness_mode=direct"]
 
 
 @pytest.fixture(scope="module")
