@@ -1,7 +1,9 @@
 # Experimental Si [110] PACBED, scan 1758 (mean of the raw 4D data set), vacuum reference 1750.
 # The raw HDF5 files are copies of +data/20260909_CHL_Andromeda_AWS_JJ02/fix/ on local NVMe. The detector frame is
 # the raw-data frame, which is also PtyRAD's (no flip); tilts and theta come out in PtyRAD's object-tilt convention.
-# MEP reference (PtyRAD Si_1758 reconstruction): tilt_y ~ -0.1, tilt_x ~ +2.4 mrad, theta ~ 93.2 deg, t ~ 228 A.
+# PtyRAD reference: theta ~ 93.4 deg (Si 004 in the MEP object), FWHM thickness ~ 230 A. Tilt: fixed-tilt PtyRAD runs
+# have zero residual slice lean near (tilt_y, tilt_x) ~ (-0.5, +3.7) mrad (scripts/analysis/plot_ptyrad_check.py). The
+# lean of the zero-tilt MEP run itself, (-0.05, +2.65), is a compressed residual, not the tilt.
 extends: _base.yaml
 name: si_1758
 experiment:

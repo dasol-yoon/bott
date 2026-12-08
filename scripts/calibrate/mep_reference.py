@@ -3,13 +3,19 @@
     python scripts/calibrate/mep_reference.py MODEL.hdf5 [--truth truth.json] [--fig out.png]
 
 * tilt (PtyRAD object-tilt convention, mrad): lateral displacement of each slice relative to the middle one
-  (sub-pixel phase correlation), fitted linearly against depth: tilt = arctan(d displacement / dz).
+  (sub-pixel phase correlation), fitted linearly against depth: tilt = arctan(d displacement / dz). The slope is a
+  Theil-Sen (median of pairwise slopes) fit: the outermost, low-signal surface slices of real-data reconstructions
+  can jump by ~0.35 A in the registration and would dominate a least-squares fit (also reported, as *_lsq_mrad).
+  On a reconstruction run with a fixed object tilt this is the *residual* lean; it is compressed (about 1/7 of the
+  tilt error in the BOTT 4D round trip, about 0.12-0.3 per mrad on Si 1758) but has the right sign, so the tilt at
+  which it crosses zero is the useful number.
 * theta (deg, CCW as displayed from +col, mod 180): direction of the Si 004 reflection (parallel to [001], the
   +col axis of the upright BOTT cell) in the zero-padded FFT of the depth-summed phase. Lattice spacings in the
   reconstruction may be off by a scale factor (scan-step calibration), so the ring search allows +-8 %.
 * thickness (A): full width at half maximum of the per-slice phase standard deviation.
 
-This is the method behind the Si 1758 reference (tilt ~ (-0.1, +2.4) mrad, theta ~ 93.2 deg, t ~ 228 A) and the
+This is the method behind the Si 1758 reference (theta ~ 93.2 deg, t ~ 228 A; the lean (-0.1, +2.4) mrad quoted for the
+original zero-tilt MEP run was a least-squares fit, see above) and the
 PtyRAD round trip of BOTT's own 4D simulation (scripts/synthetic/make_bott_4d.py).
 """
 import argparse
@@ -18,7 +24,17 @@ from pathlib import Path
 
 import h5py
 import numpy as np
+from scipy.stats import theilslopes
 from skimage.registration import phase_cross_correlation
+
+
+def lean_tilt(z, disp_A):
+    """Tilt (mrad) from per-slice lateral displacement disp_A (n, 2) [A, (row, col)] against depth z (n,) [A]."""
+    z = np.asarray(z, float)
+    d = np.asarray(disp_A, float)
+    ts = [float(np.arctan(theilslopes(d[:, k], z)[0]) * 1e3) for k in range(2)]
+    ls = [float(np.arctan(np.polyfit(z, d[:, k], 1)[0]) * 1e3) for k in range(2)]
+    return {"tilt_mrad": ts, "tilt_lsq_mrad": ls}
 
 
 def analyse(model, d004=5.431 / 4, margin=10):
@@ -36,9 +52,8 @@ def analyse(model, d004=5.431 / 4, margin=10):
     ref = int(np.flatnonzero(good)[len(np.flatnonzero(good)) // 2])
     disp = np.array([-phase_cross_correlation(crop[ref], crop[k], upsample_factor=50)[0] for k in range(len(crop))])
     z = (np.arange(len(crop)) - ref) * dz
-    py = np.polyfit(z[good], disp[good, 0] * dx, 1)
-    px = np.polyfit(z[good], disp[good, 1] * dx, 1)
-    tilt = (float(np.arctan(py[0]) * 1e3), float(np.arctan(px[0]) * 1e3))
+    lt = lean_tilt(z[good], disp[good] * dx)
+    tilt = lt["tilt_mrad"]
     zs = crop[good].sum(0)
     zs = zs - zs.mean()
     n = 2048
@@ -62,7 +77,9 @@ def analyse(model, d004=5.431 / 4, margin=10):
     half = std >= 0.5 * std.max()
     idx = np.flatnonzero(half)
     fwhm = float((idx[-1] - idx[0] + 1) * dz)
-    return {"tilt_y_mrad": tilt[0], "tilt_x_mrad": tilt[1], "inplane_rotation_deg": theta, "thickness_fwhm_A": fwhm,
+    return {"tilt_y_mrad": tilt[0], "tilt_x_mrad": tilt[1],
+            "tilt_y_lsq_mrad": lt["tilt_lsq_mrad"][0], "tilt_x_lsq_mrad": lt["tilt_lsq_mrad"][1],
+            "inplane_rotation_deg": theta, "thickness_fwhm_A": fwhm,
             "d004_measured_A": float(np.mean([p[1] for p in peaks])), "dx_A": dx, "dz_A": dz,
             "slices_used": np.flatnonzero(good).tolist()}, {"disp": disp, "z": z, "std": std, "zsum": zs, "good": good}
 
