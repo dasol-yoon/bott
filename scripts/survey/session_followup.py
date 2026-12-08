@@ -182,12 +182,12 @@ def cmd_summary(a):
     th = np.array([r["inplane_rotation_deg"] for r in rows])
     lo, hi = np.median(th) - 4, np.median(th) + 4                  # an off-scale PtyRAD readout must not flatten θ
     ax[1, 0].set_ylim(lo, hi)
-    for t, r in zip(tm, rows):
-        p = r["ptyrad"]
-        if p and not lo <= p["theta_004_deg"] <= hi:
-            ax[1, 0].annotate(f"{r['name']}: PtyRAD {p['theta_004_deg']:.0f}°", (t, lo), xytext=(0, 8),
-                              textcoords="offset points", fontsize=7, color=TEXT2, ha="center",
-                              arrowprops={"arrowstyle": "->", "color": TEXT2, "lw": 0.6})
+    off = [(t, r) for t, r in zip(tm, rows) if r["ptyrad"] and not lo <= r["ptyrad"]["theta_004_deg"] <= hi]
+    if off:                                                       # one marker each on the floor, values in one note
+        ax[1, 0].plot([t for t, _ in off], [lo + 0.12] * len(off), "v", color=SERIES[1], ms=6)
+        ax[1, 0].text(0.01, 0.06, "▼ PtyRAD 004 off scale (readout failed): "
+                      + ", ".join(f"{r['name'][1:]} {r['ptyrad']['theta_004_deg']:.0f}°" for _, r in off),
+                      transform=ax[1, 0].transAxes, fontsize=7.5, color=TEXT2)
     ax[1, 1].plot(tm, [r["loss"] for r in rows], "o", color=SERIES[0], ms=7, label="BOTT loss")
     ax[1, 1].set_ylabel("best loss")
     for x in ax[1]:
