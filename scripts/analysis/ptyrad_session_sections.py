@@ -90,7 +90,7 @@ def main():
         ax.set_axis_off()
     for k, (name, f) in enumerate(models.items()):
         crop, dx, dz = load(f)
-        res = analyse(f)
+        res, _ = analyse(f)
         params = yaml.safe_load((f.parent / f"params_{name}.yaml").read_text()) if (f.parent / f"params_{name}.yaml").exists() else None
         tilt_in = params["init_params"]["tilt_params"]["init_tilts"][0] if params else [np.nan, np.nan]
         zs, win, ry, cx, xz, yz = sections(crop, width_px=int(a.width_A / dx))
