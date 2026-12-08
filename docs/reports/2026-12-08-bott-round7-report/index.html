@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOTT round 7 report</title>
+<meta name="claude:search" content="Round-7 report on BOTT, a Bayesian-optimisation code that fits crystal thickness, tilt and in-plane rotation to PACBED patterns. Covers a fast cupy multislice engine with a probe-window option, an initial tilt estimate from the zone-axis centre of the pattern with an explanation and schematics of Laue circles, a simulator benchmark at the Si experimental geometry, a survey of a whole Si session with PtyRAD cross-checks, a compatibility matrix and open questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* Same type and colour as the round-6 refactor report: results first, then evidence, then the record.
+   COLOUR white ground, ink #14161a, deep teal #0b5d63 for structure, brick #b5361d for open problems
+   TYPE Libre Caslon Text for headings, Inter for text, JetBrains Mono for code
+   PICTURE the session grid of PACBEDs with their zone-axis centres, then the Laue schematic
+   LAYOUT one column, key figures in tiles, tables in scrollers */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6eaeb);--mute:light-dark(#555b61,#9aa5a8);--rule:light-dark(#d9dcdf,#2a3538);--teal:light-dark(#0b5d63,#5cc0c6);--brick:light-dark(#b5361d,#ff8a70);--panel:light-dark(#f4f6f6,#132024);--ok:light-dark(#2d6a2d,#8fd18f);--warn:light-dark(#9a6200,#f0b95a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.58 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:40px 0 18px;border-bottom:1px solid var(--rule)}
+h1{font:700 clamp(30px,4.4vw,44px)/1.08 "Libre Caslon Text",Georgia,serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font:700 27px/1.15 "Libre Caslon Text",Georgia,serif;letter-spacing:-.01em;margin:48px 0 10px;text-wrap:balance}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:26px 0 6px}
+p{margin:0 0 12px;max-width:76ch}
+.lede{font-size:18px;max-width:80ch}
+.meta{color:var(--mute);font-size:14px;margin-top:10px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px;white-space:nowrap;background:var(--bg)}
+nav a{color:var(--teal);text-decoration:none;flex:none}
+nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+code{font:13.5px/1.4 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere;background:var(--panel);padding:1px 4px;border-radius:3px}
+pre{overflow-x:auto;background:var(--panel);padding:12px 14px;border-radius:4px;font:13px/1.5 "JetBrains Mono",monospace;margin:8px 0 14px}
+pre code{background:none;padding:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:6px 0 16px}
+th{text-align:left;font-weight:600;border-bottom:1.5px solid var(--ink);padding:7px 8px;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:7px 8px;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.y{color:var(--ok);font-weight:600}
+.n{color:var(--brick);font-weight:600}
+.e{color:var(--warn);font-weight:600}
+figure{margin:18px 0 24px}
+figure img{width:100%;height:auto;display:block;background:#fff;border-radius:4px}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px;max-width:90ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:22px 0 8px}
+.kpi{background:var(--panel);border-radius:4px;padding:14px 16px}
+.kpi .k{font-size:13px;color:var(--mute)}
+.kpi .v{font:700 22px/1.2 "Libre Caslon Text",Georgia,serif;margin:4px 0}
+.kpi .s{font-size:13.5px;color:var(--mute)}
+.box{background:var(--panel);border-radius:4px;padding:14px 16px;margin:12px 0 18px}
+.box p:last-child{margin-bottom:0}
+ul.t,ol.t{padding-left:20px;margin:6px 0 12px}
+ul.t li,ol.t li{margin-bottom:7px;max-width:84ch}
+.acc{font-size:14.5px;border-left:3px solid var(--teal);padding:4px 0 4px 12px;margin:8px 0 16px;max-width:84ch}
+.open{border-left-color:var(--brick)}
+footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>BOTT round 7: a 13× faster simulator, a zone-axis tilt estimate, and a survey of the whole Si session</h1>
+<p class="lede">Round 7 makes BOTT fast enough to survey a whole session. A plain cupy multislice loop runs one BO evaluation in 3.9 s instead of 52 s at the Si geometry, with the same loss. The 2-fold symmetry centre of each PACBED seeds the tilt for 19 of 32 sets. With both, all 32 specimen sets of the 2026-09-09 Si session are fitted, and 14 are cross-checked with PtyRAD so far. The thin sets fit well, and the PtyRAD reconstructions of most of them confirm the BOTT tilt to within 0.3 mrad. In the last, thicker region of the session the loss of the static model doubles, and 1857 is thicker than the 1000 Å the search allowed. Three sets turned out to be scanned at 4 Å instead of 0.5 Å, which broke their PtyRAD runs.</p>
+<p class="meta">Report for review · 2026-12-08 · branch <code>chl-dev-s7-fastsim</code> (on top of <code>chl-dev-s6-cleanup</code>; pushed to <code>origin</code> as asked, not merged) · source of truth: <code>docs/reports/2026-12-08-bott-round7-report/</code> on that branch · previous round: the refactor report</p>
+</header>
+<nav class="scroll"><a href="#results">Results</a><a href="#survey">Session survey</a><a href="#laue">How Laue circles work</a><a href="#init">Tilt initialisation</a><a href="#bfdisk">BF-disk fix</a><a href="#bench">Simulator benchmark</a><a href="#impl">Implementation</a><a href="#intensity">Intensity calibration</a><a href="#matrix">Compatibility</a><a href="#calls">Judgement calls</a><a href="#open">Open questions</a></nav>
+
+<section id="results">
+<h2>Results at a glance</h2>
+<div class="kpis">
+<div class="kpi"><div class="k">Simulator, Si 1758 geometry, 600 Å stack</div><div class="v">52 s → 3.9 s per evaluation</div><div class="s">cupy engine (every 2nd exit plane) against abTEM/Dask on an RTX 5000 Ada: 13.4× faster, memory pool 18.6 → 3.0 GB, loss and optimum identical (rel. 1e-4)</div></div>
+<div class="kpi"><div class="k">Same engine on altas</div><div class="v">7.8 s · 19.5 s · 37.5 s</div><div class="s">per evaluation on a full A100, a 2g.20gb and a 1g.10gb MIG slice. The 100-evaluation survey task takes about 15, 37 and 70 min</div></div>
+<div class="kpi"><div class="k">Tilt initialisation on the session</div><div class="v">19 of 32 sets seeded</div><div class="s">2-fold symmetry centre of the uncropped PACBED, in the survey runs (15 of 32 on the raw session means of the figures below). It agrees in sign with every BO fit that is not at a bound. The rest fall back to ±17 mrad</div></div>
+<div class="kpi"><div class="k">Session survey, Si 2026-09-09</div><div class="v">32 of 32 sets fitted</div><div class="s">Three BO passes merged, lowest loss per set: the base pass, a wide-tilt pass for the sets that stopped at ±17 mrad, and a t ≤ 1000 Å pass for six thick sets. 31 sets end inside the bounds; 1857 stays at 1000 Å</div></div>
+<div class="kpi"><div class="k">PtyRAD cross-check with the BOTT tilt held fixed</div><div class="v">residual lean ≤ 0.3 mrad</div><div class="s">on the 9 sets whose reconstruction worked (1758, 1804–1814, 1837). PtyRAD thickness is 3–24% above BOTT (median 20%), and its 004 angle 0.4–0.8° below</div></div>
+</div>
+</section>
+
+<section id="survey">
+<h2>The Si session: thickness and tilt of all 32 sets, checked against the patterns and against PtyRAD</h2>
+<p>The session has 32 specimen 4D datasets (17:44–19:10) and five vacuum datasets. Each set was fitted with its own config. The counts are scaled by the vacuum nearest in time, and the probe-current drift is interpolated between all five vacuums. BO uses Thompson sampling in profile mode with 12 initial points and 100 evaluations, tilt init <code>auto</code>, the cupy exact engine and every 2nd exit plane. Three passes ran on altas through the work pool, never more than 15 GPU jobs at once:</p>
+<ul class="t">
+<li><b>base</b>: all 32 sets, t ≤ 600 Å, tilt window ±6 mrad around the seed or ±17 mrad without one;</li>
+<li><b>wide tilt</b>: 1816–1822 with tilt_y in [−40, 0], 1744 and 1848 with tilt_y in [0, 40], for the sets that stopped at ±17;</li>
+<li><b>t ≤ 1000 Å</b>: 1857, 1858, 1859, 1901, 1903 and 1905, which stopped at 600 Å.</li>
+</ul>
+<p>For each set the pass with the lowest loss is kept. Only finished runs are merged.</p>
+<figure><img src="figures/session_r7_summary.png" alt="Four panels against acquisition time: BOTT thickness with PtyRAD FWHM thickness, BOTT tilt_y and tilt_x with the band beyond 17.5 mrad shaded, in-plane rotation from BOTT and from the PtyRAD 004 reflection, and the best BO loss."><figcaption>The session in four panels. <b>Thickness</b>: BOTT (filled) and the FWHM of PtyRAD's per-slice phase contrast (open). <b>Tilt</b>: the grey band beyond 17.5 mrad is where the tilted Fresnel propagator is no longer accurate. <b>In-plane rotation</b>: BOTT θ and PtyRAD's angle from the 004 reflection; orange markers on the floor are PtyRAD readouts that failed (values in the note). <b>Loss</b>: the best BO loss of the merged pass.</figcaption></figure>
+<h3>What the survey says</h3>
+<ul class="t">
+<li><b>The tilt traces a tilt series.</b> tilt_y runs from +2 (1758) through −6…−15 (1804–1814) to −20…−34 (1816–1822). It comes back through −12 and −6 (1835, 1837) and +2…+17 (1841–1848), then repeats over 1857–1910 between +11 and −10. tilt_x stays between −1.5 and +6.3. The sequence is smooth in acquisition order, and nothing in the fit forces it to be.</li>
+<li><b>The thickness follows the specimen regions.</b> 205–255 Å for 1758–1817, 330–400 Å for 1818–1844, falling to 230 Å by 1848. Then 570–740 Å for 1858–1905 and 400–500 Å for 1907–1910. Neighbouring sets agree within 5–10 Å where the tilt changes and the region does not (1804–1808: 207–215 Å).</li>
+<li><b>The in-plane rotation is constant</b> at 93.8–94.3° for 31 sets. 1744, the first set, sits at 95.0°.</li>
+<li><b>The loss jumps between specimen regions.</b> It is 0.5–0.9 for every 0.5 Å set up to 18:48 (107–396 Å), and 1.3–1.7 for every set after 18:55 (403–737 Å), with 2.2 for 1857. In the PACBED residuals below, the simulation is too bright inside the BF disk and too dark outside, and the mismatch grows with thickness. That is the signature of the thermal diffuse scattering the static model leaves out (see the intensity calibration section). Thickness is not the whole story, though: 1907 and 1908 (403–419 Å) sit at 1.44 while 1822 (396 Å) is at 0.80. Something else changes in the last region as well, perhaps amorphous surface layers or contamination. This has not been tested.</li>
+</ul>
+<figure><img src="figures/session_pacbed_fits.png" alt="Grid of 32 sets, each with three panels: the experimental PACBED, the BOTT simulation at the fitted parameters, and their difference."><figcaption>Quality check of every fit. For each set: the experimental PACBED (80×80 crop, log scale), the BOTT simulation at the fitted thickness, tilt and θ on the same scale, and (sim − exp)/max(exp) on ±0.1 (red: simulation brighter). Red titles flag a non-base pass, a parameter at a bound, or |tilt| &gt; 17.5 mrad. <b>How to read it</b>: the disk edge, the deficit lines inside the disk and the excess bands outside it match in position for every set except 1857. That match is what fixes the tilt and the thickness. The structured residual that remains (red disk, blue surround, a red spot that moves with the tilt) is common to all sets and grows with thickness. It is a model error, not a misfit of the parameters. 1857 has a disk-wide residual: at 1000 Å the search ran out of thickness.</figcaption></figure>
+<h3>PtyRAD with the BOTT tilt held fixed</h3>
+<p>PtyRAD v1 was run on altas for each set, with the BOTT tilt as a fixed global tilt and 100 iterations. The object has 30 slices of 10 Å, or 1.2× the BOTT thickness when that is deeper (batch <code>b2d</code>). If the tilt is right, the atom columns run straight down through the reconstructed object. The residual lean (Theil–Sen slope of the column positions against depth) is the tilt error.</p>
+<figure><img src="figures/ptyrad_sections.png" alt="For each reconstructed set: the depth-summed phase with two cut lines, and the xz and yz phase sections against depth with PtyRAD and BOTT thickness markers."><figcaption>For each reconstruction: the depth-summed phase (the lines mark the cuts), then the xz and yz phase sections against depth. Dashed lines: PtyRAD's FWHM thickness. Red ticks: the BOTT thickness on the same centre. Red titles: the 004 angle readout failed. Vertical columns in both sections mean the input tilt is right. Batches still running when this was drawn: 1846–1910 of <code>b2d</code>, the wide-tilt sets 1816–1822 (<code>b3w</code>), and 1848 plus the thick sets (<code>b4</code>).</figcaption></figure>
+<ul class="t">
+<li><b>1758 and 1804–1811</b>: columns straight in both sections, residual lean ≤ 0.3 mrad. <b>1814 and 1837</b> lean ≤ 0.15 mrad but wiggle in the lower half. Here BOTT and PtyRAD agree on the tilt.</li>
+<li><b>1816</b> ran (batch <code>b1</code>) at −17 mrad, the bound of the base pass. Its yz section leans visibly. That is independent support for the −25.3 mrad of the wide pass; the rerun at −25.3 is in <code>b3w</code>.</li>
+<li><b>1744</b>: the columns curve in yz and the thickness reads 240 Å against BOTT's 108 Å. Together with its 95.0° θ, this set is suspect in both methods.</li>
+<li><b>Thickness</b>: PtyRAD's FWHM is 3–24% above BOTT on the nine good sets (median 20%; 230 vs 223 Å on 1758, 420 vs 349 Å on 1837). The FWHM of the phase contrast includes the depth blur of the reconstruction, so a positive offset is expected. Its size has not been checked against a simulation.</li>
+<li><b>In-plane angle</b>: PtyRAD's 004 angle is 93.2–93.4°, 0.4–0.8° below BOTT on every set where it works. It fails (16°, 17°, 170°, 81°) on 1744, 1816, 1835 and the 4 Å sets.</li>
+</ul>
+<div class="box"><p><b>Three sets were scanned at 4 Å, not 0.5 Å.</b> 1841, 1842 and 1844 have the same file name pattern (<code>14.5Mx</code>) as the rest, but their metadata gives a 4.0 Å step over a 607 Å field, and the ADF image shows aliased lattice fringes. Every other specimen set is 0.5 Å over 76 Å. The PtyRAD template has a fixed 0.5 Å step, so those three reconstructions fitted the wrong geometry. The probe collapsed into noise and the object shows streaks, while the diffraction patterns were still matched; ignore their PtyRAD numbers. The generator now reads the step from each file and skips sets coarser than 1 Å (<code>--max-step-A</code>, tested). With a probe of about 6 Å at this defocus, a 4 Å step leaves too little overlap for ptychography. BOTT does not use the scan step, since it simulates a unit-cell average. But these three PACBEDs average over a 607 Å field, so specimen bending is blurred in, which may be why their loss (0.90–1.08) is above their neighbours' (0.68–0.77).</p></div>
+<h3>All sets</h3>
+<p>Thickness in red: at a search bound. Tilt in amber: beyond 17.5 mrad, approximate. Loss in amber above 1.0, red above 1.6. PtyRAD: FWHM thickness, residual lean (y, x), 004 angle (red where the readout failed or the geometry was wrong). "—": no PtyRAD result yet.</p>
+<div class="scroll"><table>
+<thead><tr><th>Set</th><th class="num">time</th><th class="num">step (Å)</th><th class="num">t (Å)</th><th class="num">tilt_y (mrad)</th><th class="num">tilt_x (mrad)</th><th class="num">θ (°)</th><th class="num">loss</th><th>pass</th><th class="num">PtyRAD FWHM (Å) · lean (mrad) · θ004</th><th>note</th></tr></thead>
+<tbody>
+<tr><td>1744</td><td class="num">17:44</td><td class="num">0.5</td><td class="num">108</td><td class="num">+16.73</td><td class="num">+4.59</td><td class="num">95.00</td><td class="num">0.51</td><td>wide tilt</td><td class="num">240 · (-0.04, -0.02) · <span class="n">16.0°</span></td><td>first set; θ 95.0° is 0.8° off the rest; PtyRAD columns curve, thickness 240 vs 108 Å</td></tr>
+<tr><td>1758</td><td class="num">17:58</td><td class="num">0.5</td><td class="num">223</td><td class="num">+2.11</td><td class="num">+4.80</td><td class="num">94.14</td><td class="num">0.60</td><td>base</td><td class="num">230 · (-0.30, -0.12) · 93.38°</td><td></td></tr>
+<tr><td>1804</td><td class="num">18:04</td><td class="num">0.5</td><td class="num">207</td><td class="num">-5.95</td><td class="num">+3.53</td><td class="num">93.84</td><td class="num">0.87</td><td>base</td><td class="num">240 · (+0.23, +0.00) · 93.32°</td><td></td></tr>
+<tr><td>1806</td><td class="num">18:06</td><td class="num">0.5</td><td class="num">211</td><td class="num">-5.85</td><td class="num">+2.95</td><td class="num">93.79</td><td class="num">0.76</td><td>base</td><td class="num">260 · (+0.15, -0.03) · 93.38°</td><td></td></tr>
+<tr><td>1807</td><td class="num">18:07</td><td class="num">0.5</td><td class="num">215</td><td class="num">-6.01</td><td class="num">+3.36</td><td class="num">93.90</td><td class="num">0.84</td><td>base</td><td class="num">250 · (+0.15, -0.03) · 93.34°</td><td></td></tr>
+<tr><td>1808</td><td class="num">18:08</td><td class="num">0.5</td><td class="num">211</td><td class="num">-6.08</td><td class="num">+3.63</td><td class="num">93.92</td><td class="num">0.89</td><td>base</td><td class="num">240 · (+0.19, -0.03) · 93.29°</td><td></td></tr>
+<tr><td>1810</td><td class="num">18:10</td><td class="num">0.5</td><td class="num">238</td><td class="num">-8.98</td><td class="num">+2.28</td><td class="num">93.97</td><td class="num">0.76</td><td>base</td><td class="num">290 · (+0.00, +0.00) · 93.21°</td><td></td></tr>
+<tr><td>1811</td><td class="num">18:11</td><td class="num">0.5</td><td class="num">242</td><td class="num">-10.60</td><td class="num">+1.89</td><td class="num">94.02</td><td class="num">0.74</td><td>base</td><td class="num">290 · (-0.04, +0.03) · 93.25°</td><td></td></tr>
+<tr><td>1814</td><td class="num">18:14</td><td class="num">0.5</td><td class="num">242</td><td class="num">-14.91</td><td class="num">+1.31</td><td class="num">93.92</td><td class="num">0.82</td><td>base</td><td class="num">300 · (-0.02, +0.00) · 93.32°</td><td></td></tr>
+<tr><td>1816</td><td class="num">18:16</td><td class="num">0.5</td><td class="num">253</td><td class="num"><span class="e">-25.3</span></td><td class="num">+0.53</td><td class="num">93.87</td><td class="num">0.79</td><td>wide tilt</td><td class="num">300 · (-0.14, -0.15) · <span class="n">16.8°</span></td><td>PtyRAD b1 ran at the old −17 mrad and leans visibly; rerun at −25.3 in progress</td></tr>
+<tr><td>1817</td><td class="num">18:17</td><td class="num">0.5</td><td class="num">227</td><td class="num"><span class="e">-29.3</span></td><td class="num">-0.53</td><td class="num">94.27</td><td class="num">0.71</td><td>wide tilt</td><td class="num">—</td><td></td></tr>
+<tr><td>1818</td><td class="num">18:18</td><td class="num">0.5</td><td class="num">334</td><td class="num"><span class="e">-33.6</span></td><td class="num">-1.47</td><td class="num">94.21</td><td class="num">0.69</td><td>wide tilt</td><td class="num">—</td><td></td></tr>
+<tr><td>1819</td><td class="num">18:19</td><td class="num">0.5</td><td class="num">376</td><td class="num"><span class="e">-28.9</span></td><td class="num">-1.20</td><td class="num">94.00</td><td class="num">0.75</td><td>wide tilt</td><td class="num">—</td><td></td></tr>
+<tr><td>1820</td><td class="num">18:20</td><td class="num">0.5</td><td class="num">388</td><td class="num"><span class="e">-26.1</span></td><td class="num">-0.85</td><td class="num">94.07</td><td class="num">0.74</td><td>wide tilt</td><td class="num">—</td><td></td></tr>
+<tr><td>1822</td><td class="num">18:22</td><td class="num">0.5</td><td class="num">396</td><td class="num"><span class="e">-20.7</span></td><td class="num">-0.05</td><td class="num">94.05</td><td class="num">0.80</td><td>wide tilt</td><td class="num">—</td><td></td></tr>
+<tr><td>1835</td><td class="num">18:35</td><td class="num">0.5</td><td class="num">357</td><td class="num">-12.39</td><td class="num">+1.72</td><td class="num">94.02</td><td class="num">0.68</td><td>base</td><td class="num">410 · (-0.03, +0.00) · <span class="n">169.8°</span></td><td>PtyRAD columns break up below ~250 Å; 004 readout failed</td></tr>
+<tr><td>1837</td><td class="num">18:37</td><td class="num">0.5</td><td class="num">349</td><td class="num">-6.23</td><td class="num">+2.79</td><td class="num">94.00</td><td class="num">0.76</td><td>base</td><td class="num">420 · (-0.15, +0.05) · 93.30°</td><td></td></tr>
+<tr><td>1841</td><td class="num">18:41</td><td class="num">4.0</td><td class="num">334</td><td class="num">+1.87</td><td class="num">+4.42</td><td class="num">94.20</td><td class="num e">1.08</td><td>base</td><td class="num">180 · (-0.12, -0.01) · <span class="n">81.3°</span></td><td>4 Å scan step; PtyRAD invalid (run with 0.5 Å)</td></tr>
+<tr><td>1842</td><td class="num">18:42</td><td class="num">4.0</td><td class="num">357</td><td class="num">+7.74</td><td class="num">+5.02</td><td class="num">94.18</td><td class="num">0.97</td><td>base</td><td class="num">220 · (-0.18, -0.10) · <span class="n">81.3°</span></td><td>4 Å scan step; PtyRAD invalid (run with 0.5 Å)</td></tr>
+<tr><td>1844</td><td class="num">18:44</td><td class="num">4.0</td><td class="num">369</td><td class="num">+9.80</td><td class="num">+5.01</td><td class="num">94.11</td><td class="num">0.90</td><td>base</td><td class="num">—</td><td>4 Å scan step; PtyRAD invalid (run with 0.5 Å)</td></tr>
+<tr><td>1846</td><td class="num">18:46</td><td class="num">0.5</td><td class="num">288</td><td class="num">+14.76</td><td class="num">+6.27</td><td class="num">94.15</td><td class="num">0.69</td><td>base</td><td class="num">—</td><td></td></tr>
+<tr><td>1847</td><td class="num">18:47</td><td class="num">0.5</td><td class="num">265</td><td class="num">+15.39</td><td class="num">+6.07</td><td class="num">94.16</td><td class="num">0.77</td><td>base</td><td class="num">—</td><td></td></tr>
+<tr><td>1848</td><td class="num">18:48</td><td class="num">0.5</td><td class="num">234</td><td class="num">+17.10</td><td class="num">+6.01</td><td class="num">94.18</td><td class="num">0.71</td><td>wide tilt</td><td class="num">—</td><td></td></tr>
+<tr><td>1857</td><td class="num">18:57</td><td class="num">0.5</td><td class="num">998</td><td class="num">+1.50</td><td class="num">+2.06</td><td class="num">94.34</td><td class="num n">2.20</td><td>t ≤ 1000 Å</td><td class="num">—</td><td>thickness at the 1000 Å bound: not a measurement</td></tr>
+<tr><td>1858</td><td class="num">18:58</td><td class="num">0.5</td><td class="num">737</td><td class="num">+4.66</td><td class="num">+2.28</td><td class="num">94.17</td><td class="num n">1.72</td><td>t ≤ 1000 Å</td><td class="num">—</td><td></td></tr>
+<tr><td>1859</td><td class="num">18:59</td><td class="num">0.5</td><td class="num">649</td><td class="num">+8.81</td><td class="num">+2.84</td><td class="num">94.13</td><td class="num e">1.54</td><td>t ≤ 1000 Å</td><td class="num">—</td><td></td></tr>
+<tr><td>1901</td><td class="num">19:01</td><td class="num">0.5</td><td class="num">626</td><td class="num">+10.42</td><td class="num">+3.09</td><td class="num">94.10</td><td class="num e">1.48</td><td>t ≤ 1000 Å</td><td class="num">—</td><td></td></tr>
+<tr><td>1903</td><td class="num">19:03</td><td class="num">0.5</td><td class="num">618</td><td class="num">+10.54</td><td class="num">+3.22</td><td class="num">94.11</td><td class="num e">1.52</td><td>t ≤ 1000 Å</td><td class="num">—</td><td></td></tr>
+<tr><td>1905</td><td class="num">19:05</td><td class="num">0.5</td><td class="num">572</td><td class="num">+4.52</td><td class="num">+3.21</td><td class="num">94.15</td><td class="num e">1.36</td><td>t ≤ 1000 Å</td><td class="num">—</td><td></td></tr>
+<tr><td>1907</td><td class="num">19:07</td><td class="num">0.5</td><td class="num">419</td><td class="num">-3.73</td><td class="num">+2.73</td><td class="num">94.02</td><td class="num e">1.44</td><td>base</td><td class="num">—</td><td></td></tr>
+<tr><td>1908</td><td class="num">19:08</td><td class="num">0.5</td><td class="num">403</td><td class="num">-6.09</td><td class="num">+2.34</td><td class="num">93.98</td><td class="num e">1.44</td><td>base</td><td class="num">—</td><td></td></tr>
+<tr><td>1910</td><td class="num">19:10</td><td class="num">0.5</td><td class="num">503</td><td class="num">-10.49</td><td class="num">+0.96</td><td class="num">94.01</td><td class="num e">1.29</td><td>base</td><td class="num">—</td><td></td></tr>
+</tbody></table></div>
+<p>Data: <code>~/bott-runs/summary/session_r7_merged.json</code> on altas. BO results are in <code>/home/fs01/cl2696/bott-runs/results/session_20260909_r7{,_wide,_thick}/&lt;set&gt;/</code>. PtyRAD results are in <code>/home/fs01/cl2696/bott-runs/ptyrad/session_r7_{b1,b2d,b3w,b4}/&lt;set&gt;/&lt;run&gt;/</code>: <code>model_iter0100.hdf5</code>, the <code>objp_zsum</code> and <code>objp_zstack</code> tifs, summary PNGs, the params file and the log.</p>
+</section>
+
+<section id="laue">
+<h2>How Laue circles locate the zone axis</h2>
+<p>A PACBED is the sum of the convergent-beam patterns over every incident direction inside the 30 mrad probe-forming aperture. Each direction excites a different set of reflections, and the geometry that decides which reflections light up is the Laue circle.</p>
+<figure><img src="figures/laue_schematic.png" alt="Three-panel schematic: the Ewald sphere cutting the zero-order Laue zone in side view, the Laue circle through the transmitted beam centred on the zone axis in plan view, and the resulting deficit and excess lines and concentric arcs in a simulated PACBED geometry."><figcaption><b>(a)</b> Side view. A tilt τ of the crystal moves the Ewald sphere sideways by K<sub>t</sub> = τ/λ. Where it cuts the zero-order Laue zone (ZOLZ) plane, reflections are excited. <b>(b)</b> Plan view for one incident direction, Si [110], with reflections drawn at λg in mrad. The excited reflections lie on a circle through the transmitted beam O, centred on the zone-axis point c. <b>(c)</b> Summing over the 30 mrad disk: each reflection g is excited along a straight line, the Bragg deficit line inside the disk and its excess line in the diffracted disk. All these lines are tangent to circles of radius λ|g|/2 about c, so the pattern shows lines and arcs concentric about the zone axis. The dashed box is the 80 px crop BOTT fits.</figcaption></figure>
+<div class="box">
+<p><b>The condition.</b> For an incident wave vector with tangential component <b>K</b><sub>t</sub> relative to the zone axis, reflection <b>g</b> in the ZOLZ is at the Bragg condition when |<b>K</b><sub>t</sub> + <b>g</b>|² = |<b>K</b><sub>t</sub>|². That is a circle through <b>g</b> = 0 centred at −<b>K</b><sub>t</sub>: the Laue circle. On the detector the transmitted beam sits at the incident direction, so the circle's centre is the zone axis as seen from that direction.</p>
+<p><b>In the PACBED.</b> For fixed <b>g</b>, the same condition reads (<b>q</b> − <b>c</b>)·ĝ = −λ|g|/2 for the incident direction <b>q</b> and zone-axis position <b>c</b>. That is a straight line perpendicular to <b>g</b>, at distance λ|g|/2 from <b>c</b>; the excess line sits on the other side at +λ|g|/2. Every line is tangent to a circle about <b>c</b>, so a family of reflections draws a polygon of lines around the zone axis. With thermal diffuse scattering the same geometry appears as Kikuchi bands crossing at <b>c</b>.</p>
+<p><b>What that gives BOTT.</b> The zone-axis point c on the detector is the object tilt: c = +(tilt_y, tilt_x) in BOTT's detector frame. The sign is fixed by frozen-phonon simulations of known tilt and by the experimental BO fits (<a href="#init">below</a>). Si [110] is centrosymmetric in projection, so in the projected-potential approximation the pattern is also 2-fold symmetric about c. That symmetry is what the estimator ended up using.</p>
+</div>
+</section>
+
+<section id="init">
+<h2>Tilt initialisation: the 2-fold symmetry centre works on real data; the concentric-arc fit does not</h2>
+<p>Two estimators look for c in the log-intensity of the uncropped PACBED. A high-pass removes the smooth background, and the azimuthal mean about the BF-disk centre is subtracted so the disk edge itself does not vote (<code>bott/laue.py</code>).</p>
+<ul class="t">
+<li><b>laue</b>: concentricity. For each candidate c, the variance of the radial profile about c, which is high when arcs are concentric about it.</li>
+<li><b>symmetry</b>: 2-fold symmetry. The autocorrelation of the pattern with its point reflection, one FFT convolution, peaks at 2c.</li>
+</ul>
+<p>An estimate is used only if it passes a gate:</p>
+<ul class="t">
+<li>z ≥ 6, from (max − median)/MAD of the score map;</li>
+<li>the peak lies ≥ 5 steps inside the searched region;</li>
+<li>the peak is ≥ 1.6× the runner-up at least 5 steps away.</li>
+</ul>
+<p>When the gate passes, the tilt bounds shrink to estimate ± 6 mrad inside the outer ±30 mrad, and the estimate is BO's first point. When it fails, <code>auto</code> falls back to ±17 mrad.</p>
+<figure><img src="figures/session_zone_axis.png" alt="Grid of 32 experimental PACBEDs with the fitted BF-disk edge and the symmetry-centre estimate marked, filled where the estimate passes the gate."><figcaption>All 32 specimen patterns of the session (log intensity, full 128×128 detector). Orange: the BF-disk edge. Dashed red: the old edge fit where it moved by more than 1 px (<a href="#bfdisk">below</a>). Blue: the 2-fold symmetry centre, filled when it passes the gate. The seeded sets trace a tilt series. tilt_x stays at +1…+5 mrad while tilt_y runs −11…+11 mrad: 1804–1811 move to −10, 1837–1841 come back, 1842–1903 go to +11, and 1905–1910 return through 0 to −11. 1814–1822 and 1844–1848 have no centre inside ±40 mrad that passes the gate. They are the sets with the brightest off-disk bands, consistent with a zone axis outside the detector crop or beyond the range where the pattern is near-centrosymmetric.</figcaption></figure>
+<figure><img src="figures/zone_axis_validation.png" alt="Three panels: stability of the laue and symmetry estimates under a 0.1 pixel centre jitter on experiment, estimate error against tilt magnitude for frozen-phonon simulations, and gate statistics on experiment."><figcaption><b>(a)</b> Moving the assumed BF centre by 0.1 px moves the concentric-arc estimate by up to 112 mrad on half the sets, while the symmetry estimate moves by ≤ 0.6 mrad. <b>(b)</b> Frozen-phonon simulations (8 configurations, 220 and 400 Å, tilts 0–16 mrad in 4 directions). Where the symmetry peak lies inside the search region, c = +tilt is usually right to 0.2 mrad at 4 mrad tilt. c = −tilt is always far off, so the sign is fixed. At larger tilts the peak often falls on the search boundary. The gate passes only the two untilted cases, both correct, so on simulations it is conservative rather than wrong. <b>(c)</b> The gate on experiment: rejected sets (red) cluster at the search boundary or at prominence ≤ 1.43; accepted ones (blue) have prominence ≥ 1.65.</figcaption></figure>
+<div class="acc open"><b>What did not work, and what the round-6 sign test hid.</b> On static simulations neither estimator works: 7% of the concentric-arc estimates and 13% of the symmetry ones land within 2 mrad. The round-6 sign test used two static 9 mrad cases that happened to resolve. Re-checked here, a 0.05 px change of the assumed centre flips one of them from correct to 48 mrad off, and both have z &lt; 6. That test is replaced by a frozen-phonon test at 4 mrad (<code>tests/test_laue.py</code>). The experimental Kikuchi texture, which static simulations lack, is what makes the estimate work.</div>
+<p>On experiment the symmetry centre and the BO fit agree in sign on both axes, but tilt_y differs. For 1804–1808 the estimate is (−3.5…−2.6, +3.0…+3.5) mrad against BO's (−6.2…−5.9, +2.9…+3.5) from the round-6 ±8 mrad pass. SIGN = −1 would put the estimate 9–10 mrad from BO. For 1758 the estimate is (+1.0, +4.1), between BO's (+2.2, +4.7) and PtyRAD's (−0.5, +3.7).</p>
+</section>
+
+<section id="bfdisk">
+<h2>A bug found on the way: the BF-disk centre was 5–10 px off on the most tilted sets</h2>
+<p>For sets 1818–1822, the old edge fit put the BF disk at R 34–40 px, against 30.0–30.1 px for every other set and for the vacuums. It moved the centre by 5–10 px. It took the half-maximum crossing between the disk level and the level just outside it. Bright Kikuchi and Laue bands hugging the top half of the disk pulled that crossing outward, and the circle followed. The crop, the target and the tilt estimate were all off for these sets in the round-6 pass, which explains part of their loss of 1–5.</p>
+<p>The new fit takes the steepest radial fall-off on each of 360 rays, which sits on the aperture edge whatever the levels inside and outside. It then fits a circle with iterated 3-MAD rejection of the residuals. All 37 session files now give R 30.0–30.1 px and centres within 0.2 px of each other. Vacuum centres agree with the old fit within 0.05 px. Test: <code>test_bf_edge_ignores_bright_scattering_hugging_one_side</code>, a synthetic disk with a bright one-sided halo, where the old fit gave R 46 px.</p>
+<p>A second fix: the tilt estimate now searches the uncropped pattern (<code>ExpData.full_pattern</code>). The 80 px crop leaves about 10 px outside a 30 px disk, too little for a symmetry search. On the crop the gate failed on every set, 1758 included (prominence 1.37 against 1.65 on the full pattern).</p>
+</section>
+
+<section id="bench">
+<h2>Simulator benchmark at the Si 1758 geometry</h2>
+<p>Setup:</p>
+<ul class="t">
+<li>Si [110] unit-cell scan (247 positions at 0.25 Å), 30 mrad, 300 kV, every exit plane to t<sub>max</sub>;</li>
+<li>loss evaluated against the Si 1758 target at the round-6 optimum;</li>
+<li>one subprocess per variant, median of the timed evaluations, RTX 5000 Ada (<code>scripts/bench/simulator_si.py</code>).</li>
+</ul>
+<figure><img src="figures/simulator_bench.png" alt="Bar charts of time per evaluation and loss change against the exact cupy engine for abTEM and seven cupy variants at 400 and 600 Angstrom, and loss against tilt_y for the variants."><figcaption>Left: seconds per BO evaluation (log scale). Middle: best-plane loss relative to the exact cupy engine at the Si 1758 optimum. Right: loss along tilt_y through the optimum, normalised to each variant's minimum. The window variants keep the tilt_y minimum at 2.5 mrad; the 0.5 Å scan moves it to 2.0.</figcaption></figure>
+<div class="scroll"><table>
+<thead><tr><th>Variant</th><th class="num">s / eval, 400 Å</th><th class="num">s / eval, 600 Å</th><th class="num">memory pool, 600 Å</th><th class="num">loss vs exact</th><th class="num">best t (Å)</th><th class="num">speed-up, 600 Å</th></tr></thead>
+<tbody>
+<tr><td>abTEM (Dask), round 6 default</td><td class="num">24.75</td><td class="num">51.98</td><td class="num">18.55 GB</td><td class="num">0</td><td class="num">218.9</td><td class="num">1×</td></tr>
+<tr><td>cupy exact</td><td class="num">3.01</td><td class="num">4.59</td><td class="num">3.28 GB</td><td class="num">0 (rel. 1e-4)</td><td class="num">218.9</td><td class="num">11.3×</td></tr>
+<tr><td><b>cupy exact, every 2nd plane</b> (survey setting)</td><td class="num">2.58</td><td class="num">3.89</td><td class="num">3.01 GB</td><td class="num">0</td><td class="num">218.9</td><td class="num">13.4×</td></tr>
+<tr><td>cupy window 512 px</td><td class="num">2.07</td><td class="num">3.01</td><td class="num">3.01 GB</td><td class="num">+3.9%</td><td class="num">220.8</td><td class="num">17.3×</td></tr>
+<tr><td>cupy window 384 px</td><td class="num">1.20</td><td class="num">1.79</td><td class="num">3.01 GB</td><td class="num">+7.6%</td><td class="num">220.8</td><td class="num">29.0×</td></tr>
+<tr><td>cupy window 256 px</td><td class="num">0.55</td><td class="num">0.80</td><td class="num">3.01 GB</td><td class="num">+19.8%</td><td class="num">220.8</td><td class="num">65.0×</td></tr>
+<tr><td>cupy exact, scan step 0.5 Å (88 positions)</td><td class="num">1.10</td><td class="num">1.66</td><td class="num">3.28 GB</td><td class="num">+4.5%</td><td class="num">220.8</td><td class="num">31.3×</td></tr>
+<tr><td>cupy exact, scan step 0.75 Å (48 positions)</td><td class="num">0.64</td><td class="num">0.91</td><td class="num">3.28 GB</td><td class="num n">+148%</td><td class="num">232.3</td><td class="num">57.1×</td></tr>
+</tbody></table></div>
+<p>The exact engine is the default for the survey: on altas it already makes a 100-evaluation run a quarter of an hour on an A100. The 512 px window is the next step if more speed is needed. It costs 3.9% in loss and 1.9 Å in thickness at this geometry, but leaves the tilt minimum in place. A 0.75 Å scan step aliases the unit-cell average and is not usable.</p>
+<p>On altas the same engine runs at 7.8 s per evaluation on a full A100, 19.5 s on a 2g.20gb slice and 37.5 s on a 1g.10gb slice (smoke runs on Si 1758 and 1818, 600 Å, every 2nd plane). That the A100 is slower than the RTX 5000 Ada is not explained; the cause may be CPU threads or clocks and has not been profiled.</p>
+</section>
+
+<section id="impl">
+<h2>Implementation</h2>
+<h3><code>simulation.engine: cupy</code> (<code>bott/fastsim.py</code>)</h3>
+<p>This follows quanpty's fast path. abTEM still builds the ingredients: potential, probe, antialias aperture, Fresnel propagator with the tilt applied. Then a plain cupy loop replaces the Dask graph:</p>
+<ul class="t">
+<li>Transmission functions are band-limited once per potential, in 16-slice chunks, and cached if they fit in 40% of free GPU memory.</li>
+<li>The probe and propagator are cached per tilt.</li>
+<li>Positions run in batches through all slices. At each exit plane, |ψ<sub>k</sub>|² on the detector crop (<code>_gpts_within_angle</code>, odd parity) is added to the stack, so no intermediate wave is stored.</li>
+<li><code>every_n_slices</code> picks the exit planes; the vacuum pattern uses the same path.</li>
+</ul>
+<p><b>Window mode</b> (<code>simulation.window_px</code>, an int or [nx, ny]). A probe-sized window is gathered from the canvas transmission function with periodic wrap, and the probe is built natively on the window grid. Under tilt the beam walks by tan(τ)·dz per slice, so the window follows it: an integer roll of ψ plus a shift of the gather origin. The walk sign is pinned by a test at 200 Å and 15 mrad, where following the wrong way costs 20% more error.</p>
+<p>Tests (<code>tests/test_fastsim.py</code>):</p>
+<ul class="t">
+<li>exact against abTEM, rel. &lt; 1e-4, at tilt (0, 0) and (1.5, −2.5) mrad;</li>
+<li>every_n_slices and the vacuum;</li>
+<li>window = canvas is exact under tilt;</li>
+<li>walk sign;</li>
+<li>config validation.</li>
+</ul>
+<h3><code>bo.tilt_init</code> (<code>bott/laue.py</code>, <code>bott/pipeline.py</code>)</h3>
+<p><code>none | laue | symmetry | auto</code>, with <code>tilt_init_halfwidth_mrad</code> and <code>tilt_init_fallback_mrad</code>. <code>auto</code> uses symmetry with the gate above. The result, including z, edge distance, prominence and the bounds used, goes into the run metadata, and <code>bott-run check</code> prints it.</p>
+<h3>Survey tooling</h3>
+<p><code>scripts/slurm/bott_pool.sub</code> is a work-pool worker. Each GPU job claims the next unclaimed job-list line by an atomic <code>mkdir</code>, so A100s and MIG slices share one survey and slow slices never hold its tail. <code>POOL_CONDA</code> and <code>POOL_PREFIX</code> reuse it for PtyRAD. The session configs come from <code>scripts/survey/make_session_configs.py</code>. Each set gets the shape vacuum nearest in time and the dose drift interpolated from all five vacuums. Settings: TS, profile mode, 12 initial points + 100 evaluations, 600 Å, every 2nd plane, tilt init <code>auto</code>, ±6 mrad window, ±17 fallback, ±30 outer.</p>
+</section>
+
+<section id="intensity">
+<h2>Intensity calibration: the loss moves by up to 9% with the choice of vacuum</h2>
+<p>At a fixed point for Si 1758 (218.9 Å, tilt (2.21, 4.73), θ 94.21°), the loss depends on how the counts are calibrated:</p>
+<div class="scroll"><table>
+<thead><tr><th>Calibration</th><th class="num">loss</th></tr></thead>
+<tbody>
+<tr><td>vacuum 1750, no dose correction</td><td class="num">0.6713</td></tr>
+<tr><td>vacuum 1751, no dose correction</td><td class="num">0.6442</td></tr>
+<tr><td>vacuum 1751 + dose interpolation</td><td class="num">0.6323</td></tr>
+<tr><td>vacuum 1750 + dose interpolation (survey setting)</td><td class="num">0.6147</td></tr>
+<tr><td>model intensity ×0.97 (target fixed)</td><td class="num">0.423</td></tr>
+</tbody></table></div>
+<p>The probe current drifts by about 2.4% over the session, and the dose interpolation absorbs it. A further ×0.97–0.98 on the model intensity drops the loss by a third, although the total model/data ratio in the crop is already 1.012. The static model therefore misallocates intensity between the disk and the outside, most likely the missing thermal diffuse scattering. A free intensity scale in BO, or a phonon refinement, would remove it. Neither is in this round.</p>
+</section>
+
+<section id="matrix">
+<h2>Compatibility matrix</h2>
+<div class="scroll"><table>
+<thead><tr><th>Setting</th><th>abTEM engine</th><th>cupy exact</th><th>cupy window</th><th>tilt_init auto</th></tr></thead>
+<tbody>
+<tr><td>static potential, profile mode</td><td class="y">works</td><td class="y">works (tested against abTEM)</td><td class="y">works (exact when the window covers the canvas)</td><td class="y">works</td></tr>
+<tr><td>every_n_slices</td><td class="y">works</td><td class="y">works (tested)</td><td class="y">works</td><td>n/a</td></tr>
+<tr><td>frozen phonons</td><td class="y">works</td><td class="e">runs (sign test passes); not compared to abTEM phonons</td><td class="e">untested</td><td class="y">works</td></tr>
+<tr><td>thickness_mode direct</td><td class="y">works</td><td class="e">untested (uses the same stack)</td><td class="e">untested</td><td class="y">works (pipeline test)</td></tr>
+<tr><td>tilt &gt; 17 mrad</td><td class="e">abTEM warns; tilted propagator accuracy degrades</td><td class="e">same propagator: same limit</td><td class="e">same, and the walk grows with tilt</td><td class="n">no estimate; the fallback caps BO at ±17</td></tr>
+<tr><td>non-square canvas</td><td class="y">works</td><td class="y">works</td><td class="y">works with window [nx, ny]</td><td>n/a</td></tr>
+<tr><td>no GPU</td><td class="y">works (slow)</td><td class="n">unsupported (cupy)</td><td class="n">unsupported</td><td class="y">works (CPU numpy)</td></tr>
+<tr><td>altas MIG 1g.10gb</td><td class="n">out of memory at 600 Å (round 6)</td><td class="y">works, 37.5 s/eval</td><td class="e">untested</td><td>n/a</td></tr>
+<tr><td>altas MIG 2g.20gb</td><td class="e">every 2nd plane needed at 600 Å</td><td class="y">works, 19.5 s/eval</td><td class="e">untested</td><td>n/a</td></tr>
+<tr><td>altas A100</td><td class="y">works</td><td class="y">works, 7.8 s/eval</td><td class="e">untested</td><td>n/a</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="calls">
+<h2>Judgement calls</h2>
+<div class="acc"><b>auto = symmetry, not concentric arcs.</b> The request asked for the Laue-arc fit. Both estimators read the same geometry. On the data, the concentric-arc fit moved by tens of mrad under a 0.1 px centre jitter and passed the gate on 1 of 32 sets. The symmetry centre moved ≤ 0.6 mrad, passed on 15 of 32, and matched the BO fits in sign. <code>laue</code> remains selectable.</div>
+<div class="acc"><b>A conservative gate.</b> Every estimate that lands on the search boundary had prominence ≤ 1.43, every trend-consistent one ≥ 1.65; PROM_MIN is 1.6. A false seed narrows the bounds to a wrong ±6 mrad window. A missed seed only costs the ±17 fallback, so false negatives are the cheaper error.</div>
+<div class="acc"><b>Exact engine, not the window, for the survey.</b> The window's 3.9% loss shift is small but measurable. The exact engine already brings a task to 15–37 min on A100 or 2g, so the window was not needed.</div>
+<div class="acc"><b>Merge passes by lowest loss.</b> A rerun with wider bounds can only find the same minimum or a lower one, so the lowest loss per set is kept and the other passes are listed with it. On 1744 the wide pass found the same point (loss 0.5137 against 0.5137, previously at the bound); on 1816–1822 it found new minima at −20…−34 mrad, and the loss fell from 3.1–7.6 to 0.69–0.80. The thick pass lowered the loss of five of the six sets by 0.01–0.16.</div>
+<div class="acc"><b>Scan step from the file, not the template.</b> The file names do not reveal the 4 Å sets. The PtyRAD generator now reads the step from each file and skips sets coarser than 1 Å instead of reconstructing them with a wrong geometry.</div>
+<div class="acc"><b>A work pool instead of a static split.</b> The three GPU types differ 5× in speed, and the cluster's free slices change by the minute. The pool keeps the total at 15 GPU jobs (3 A100 + 12 2g), under the 20-job cap, and finishes when the fastest workers run out of work.</div>
+<div class="acc"><b>±17 mrad fallback, not ±30.</b> abTEM's tilted propagator is recommended up to about 1° (17.5 mrad). The sets that ended at ±17 were refitted in a wide pass (tilt_y up to ±40). Their tilts are reported but flagged as beyond the trusted range, because the PACBED match and PtyRAD on 1816 both point beyond 17 mrad.</div>
+</section>
+
+<section id="open">
+<h2>Open questions and blockers</h2>
+<ul class="t">
+<li class="open"><b>The fit degrades in the last region of the session (after 18:55, 403–737 Å).</b> The loss roughly doubles, and the residual pattern is the same at every tilt. Thickness alone does not explain it (1907 at 419 Å: 1.44; 1822 at 396 Å: 0.80). A free intensity scale in BO, or frozen phonons in the cupy engine (not yet compared with abTEM's phonons), is the next step. Until then, the thicknesses of 1857–1910 are less certain than the earlier ones.</li>
+<li class="open"><b>1857 is thicker than 1000 Å, or is not crystalline Si [110] throughout.</b> Its fit stays at the 1000 Å bound with loss 2.2. Raise the bound only together with a TDS model.</li>
+<li><b>Tilts beyond 17.5 mrad</b> (1816–1822: −20…−34 mrad) come from a propagator outside its accurate range. The PACBED match is good, and PtyRAD on 1816 supports a tilt larger than 17 mrad, but the values are approximate. The <code>b3w</code> PtyRAD runs at the BOTT tilt will tell whether they are right to within 1 mrad.</li>
+<li><b>1744</b> differs in θ (95.0°), and PtyRAD gives 240 Å against BOTT's 108 Å with curved columns. Is it a different region or grain?</li>
+<li><b>θ offset between the two methods.</b> PtyRAD's 004 angle is 0.4–0.8° below BOTT on every good set. The readout itself fails on four sets. A common angle convention or reference should be agreed before either number is quoted.</li>
+<li><b>The 4 Å sets</b> (1841, 1842, 1844). Should they be excluded from the thickness map? Is the 607 Å field intentional, for example a survey scan?</li>
+<li><b>The <code>laue</code> concentric-arc estimator</b> found the right magnitude but the wrong sign on 1817–1819. A line/mirror ambiguity is the working hypothesis, not tested. <code>auto</code> uses symmetry, so nothing depends on it.</li>
+<li><b>The A100 is slower than the RTX 5000 Ada</b> (7.8 vs 3.9 s per evaluation). Not profiled.</li>
+<li><b>PtyRAD still running</b>: <code>b2d</code> 1846–1910, <code>b3w</code> 1816–1822 and <code>b4</code> 1848 plus the thick sets. The figures and table will be redrawn when they finish.</li>
+</ul>
+<p>Nothing blocks the next round.</p>
+</section>
+
+<footer>BOTT round 7 · 2026-12-08 · repo copy authoritative: <code>docs/reports/2026-12-08-bott-round7-report/index.html</code> on <code>chl-dev-s7-fastsim</code> · figures from <code>scripts/analysis/laue_schematic.py</code>, <code>session_zone_axis.py</code>, <code>plot_simulator_bench.py</code>, <code>scripts/survey/session_followup.py</code></footer>
+</div>
+</body>
+</html>
