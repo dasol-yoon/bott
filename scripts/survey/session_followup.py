@@ -82,6 +82,17 @@ def n_layers(t_A, slice_A=10.0, margin=1.2, lo=30, hi=72):
     return int(min(max(int(-(-margin * t_A // slice_A)), lo), hi))
 
 
+def scan_step_A(path):
+    """Real-space scan step of a 4D file, in A (the session mixes 0.5 A and 4 A scans under the same file name)."""
+    import h5py
+    with h5py.File(path, "r") as f:
+        c = f["datacube_root/metadatabundle/calibration"]
+        unit = c["R_pixel_units"][()]
+        unit = unit.decode() if isinstance(unit, bytes) else str(unit)
+        step = float(c["R_pixel_size"][()])
+    return step * {"A": 1.0, "nm": 10.0}[unit]
+
+
 def cmd_ptyrad(a):
     base = yaml.safe_load(Path(a.template).read_text(encoding="utf-8"))
     out = Path(a.out_dir)
@@ -90,8 +101,13 @@ def cmd_ptyrad(a):
     for r in collect(a.results, a.trial):
         if a.only and r["name"] not in a.only:
             continue
+        step = scan_step_A(r["pattern"])
+        if step > a.max_step_A:                                   # too little probe overlap for ptychography
+            print(f"{r['name']}: scan step {step:.2f} A > {a.max_step_A} A, skipped")
+            continue
         p = yaml.safe_load(yaml.safe_dump(base))
         p["init_params"]["meas_params"]["path"] = r["pattern"]
+        p["init_params"]["pos_scan_step_size"] = round(step, 4)
         p["init_params"]["tilt_params"] = {"tilt_type": "all",
                                            "init_tilts": [[round(r["tilt_y_mrad"], 3), round(r["tilt_x_mrad"], 3)]]}
         p["hypertune_params"]["if_hypertune"] = False
@@ -210,6 +226,8 @@ def main():
     p.add_argument("--layers-auto", action="store_true", help="obj_Nlayer from 1.2 x the BOTT thickness")
     p.add_argument("--layers-min", type=int, default=30)
     p.add_argument("--layers-max", type=int, default=72)
+    p.add_argument("--max-step-A", type=float, default=1.0,
+                   help="skip sets scanned more coarsely than this (A); the step itself is read from each file")
     s = sub.add_parser("summary")
     s.add_argument("--results", required=True, nargs="+", help="one or more passes; the lowest loss per set wins")
     s.add_argument("--ptyrad-dir", nargs="*")
