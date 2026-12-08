@@ -40,15 +40,21 @@ def collect(results, trial=1):
             "loss": float(b["pixel_loss"]), "t_max_A": float(meta["t_range"][1]),
             "dose_scale": float(info.get("dose", {}).get("dose_scale", 1.0)),
             "at_bound": at_bound, "trial": trial, "checkpoint": str(f),
+            # a run still going has a checkpoint but no best-pattern file yet (when it saves patterns)
+            "finished": (f.parent / f"trial_{trial}_best.npz").exists() or not cfg["output"].get("save_patterns"),
         })
     return rows
 
 
 def collect_passes(results, trial=1):
-    """collect() over several results directories; each row's ``pass`` is its directory name."""
+    """collect() over several results directories; each row's ``pass`` is its directory name. Unfinished runs are
+    skipped, so a partial pass never wins the merge."""
     rows = []
     for d in results:
         for r in collect(d, trial):
+            if not r.get("finished", True):
+                print(f"skipped (still running): {Path(d).name}/{r['name']}")
+                continue
             r["pass"] = Path(d).name
             rows.append(r)
     return rows
