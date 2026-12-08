@@ -1,0 +1,219 @@
+"""YAML configuration: defaults, ``extends:`` inheritance, explicit paths, ``--set`` overrides, validation.
+
+Paths are never looked up through environment variables. A path in a config file is absolute, or relative to the
+directory of the file that declares it; ``~`` is expanded. ``resolved`` configs (written next to every result)
+contain absolute paths only.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from pathlib import Path
+
+import yaml
+
+DEFAULTS = {
+    "name": None,
+    "experiment": {
+        "pattern": None,                   # {path, key} or a path string; .tif/.tiff/.npy/.hdf5/.h5
+        "vacuum": None,                    # same form; needed for bf_disk calibration and vacuum_calibrated intensity
+        "preprocess": {
+            "flip": "none",                # none | ud | lr | transpose | rot180 | antitranspose
+            "dead_pixels": {"method": "none", "threshold": 10.0},
+            "center": "auto",              # auto (BF-disk centroid of the vacuum, else of the pattern) | [row, col]
+            "crop": None,                  # null | [rows, cols] around the centre
+        },
+    },
+    "calibration": {
+        "convergence_angle_mrad": 30.0,
+        "sampling": {"method": "bf_disk", "threshold": 0.5, "robust": True, "mrad_per_px": None},
+        "inplane_rotation_deg": 0.0,       # theta0 > 0 = crystal turned counter-clockwise as displayed
+    },
+    "specimen": {
+        "cif": None,
+        "extent_A": [76.0, 76.0],          # lateral supercell size (rounded up to whole cells)
+        "rotation_symmetry_order": "auto", # auto (spglib, about the beam axis z) | int
+        "frozen_phonons": {"enabled": False, "n_configs": 8, "sigmas": None, "seed": 42},
+    },
+    "simulation": {
+        "energy_eV": 300e3,
+        "semiangle_mrad": 30.0,
+        "defocus_A": 0.0,
+        "aberrations": {},
+        "lateral_sampling_A": 0.115,
+        "slice_thickness_A": "auto",       # auto = CIF c / (number of distinct atomic layers along z)
+        "parametrization": "lobato",
+        "projection": "finite",
+        "max_angle_mrad": "auto",          # auto = experimental half-diagonal + 2 px
+        "scan": {"mode": "unit_cells", "cells": [1, 1], "step_A": 0.3, "start_A": None, "end_A": None},
+        "thickness": {"max_A": 500.0, "every_n_slices": 1},
+        "device": "gpu",
+    },
+    "postprocess": {
+        "resample": {"oversample": 8},
+        "detector_blur": "none",           # none | {sigma_px: float} | auto (fit to the vacuum reference)
+        "intensity": {"mode": "vacuum_calibrated", "scale": 1000.0},   # vacuum_calibrated | sum | raw
+    },
+    "bo": {
+        "params": {"thickness_A": [10.0, 500.0], "tilt_y_mrad": [-10.0, 10.0], "tilt_x_mrad": [-10.0, 10.0],
+                   "inplane_rotation_deg": None},
+        "algo": "EICF",
+        "n_init": 7,
+        "max_iter": 50,
+        "manual_init": [],
+        "trial": 0,
+        "thickness_mode": "direct",        # direct | profile (thickness from the exit-plane stack, Stage 5b)
+        "reduction": {"type": "square", "num_tiles": 3},
+        "tile_scale": "auto",              # auto = sqrt(pixels of each tile) | float | list
+        "loss": {"type": "SSE", "dp_pow": 1.0},
+        "eicf": {"eps_base": 10.0, "eps_c": 1.5, "mc_samples": 512},
+        "gp": {"fixed_noise": 1e-6},
+        "device": "cpu",
+    },
+    "output": {"dir": None, "save_patterns": False, "cache": True},
+}
+
+PATH_KEYS = [("experiment", "pattern"), ("experiment", "vacuum"), ("specimen", "cif"), ("output", "dir")]
+ENUMS = {
+    ("experiment", "preprocess", "flip"): {"none", "ud", "lr", "transpose", "rot180", "antitranspose"},
+    ("calibration", "sampling", "method"): {"bf_disk", "fixed"},
+    ("simulation", "scan", "mode"): {"unit_cells", "window"},
+    ("postprocess", "intensity", "mode"): {"vacuum_calibrated", "sum", "raw"},
+    ("bo", "algo"): {"EI", "KG", "TS", "Random", "EICF"},
+    ("bo", "thickness_mode"): {"direct", "profile"},
+    ("bo", "reduction", "type"): {"square", "domain", "domain8quad", "circular", "long"},
+    ("simulation", "device"): {"gpu", "cpu"},
+}
+SIM_SECTIONS = ("experiment", "calibration", "specimen", "simulation", "postprocess")
+
+
+class ConfigError(ValueError):
+    pass
+
+
+def deep_merge(base: dict, new: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in (new or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = deep_merge(out[k], v)
+        else:
+            out[k] = copy.deepcopy(v)
+    return out
+
+
+def _resolve(p, root: Path) -> str:
+    q = Path(str(p)).expanduser()
+    return str(q if q.is_absolute() else (root / q).resolve())
+
+
+def _resolve_paths(d: dict, root: Path) -> dict:
+    d = copy.deepcopy(d)
+    for sec, key in PATH_KEYS:
+        v = (d.get(sec) or {}).get(key)
+        if v is None:
+            continue
+        if isinstance(v, dict):
+            if v.get("path") is not None:
+                v["path"] = _resolve(v["path"], root)
+        else:
+            d[sec][key] = _resolve(v, root)
+    return d
+
+
+def _load_file(path: Path, seen=()) -> dict:
+    path = Path(path).expanduser().resolve()
+    if path in seen:
+        raise ConfigError(f"circular 'extends' at {path}")
+    raw = yaml.safe_load(path.read_text()) or {}
+    raw = _resolve_paths(raw, path.parent)
+    parent = raw.pop("extends", None)
+    if parent is None:
+        return raw
+    return deep_merge(_load_file(path.parent / parent, seen + (path,)), raw)
+
+
+def parse_override(s: str):
+    if "=" not in s:
+        raise ConfigError(f"override '{s}' is not key=value")
+    k, v = s.split("=", 1)
+    node = {}
+    cur = node
+    keys = k.strip().split(".")
+    for kk in keys[:-1]:
+        cur[kk] = {}
+        cur = cur[kk]
+    cur[keys[-1]] = yaml.safe_load(v)
+    return node
+
+
+def _get(d, keys):
+    for k in keys:
+        d = d[k]
+    return d
+
+
+def validate(cfg: dict) -> dict:
+    for keys, allowed in ENUMS.items():
+        v = _get(cfg, keys)
+        if v not in allowed:
+            raise ConfigError(f"{'.'.join(keys)} = {v!r}; allowed: {sorted(allowed)}")
+    for name, rng in cfg["bo"]["params"].items():
+        if rng is None:
+            continue
+        if not (isinstance(rng, (list, tuple)) and len(rng) == 2 and rng[0] < rng[1]):
+            raise ConfigError(f"bo.params.{name} must be null or [lo, hi] with lo < hi, got {rng!r}")
+    for k in ("thickness_A", "tilt_y_mrad", "tilt_x_mrad"):
+        if cfg["bo"]["params"][k] is None:
+            raise ConfigError(f"bo.params.{k} is required")
+    if cfg["bo"]["params"]["thickness_A"][1] > cfg["simulation"]["thickness"]["max_A"]:
+        raise ConfigError("bo.params.thickness_A upper bound exceeds simulation.thickness.max_A")
+    blur = cfg["postprocess"]["detector_blur"]
+    if not (blur in ("none", "auto", None) or (isinstance(blur, dict) and "sigma_px" in blur)):
+        raise ConfigError(f"postprocess.detector_blur must be none, auto or {{sigma_px: float}}, got {blur!r}")
+    if cfg["experiment"]["pattern"] is None:
+        raise ConfigError("experiment.pattern is required")
+    if cfg["specimen"]["cif"] is None:
+        raise ConfigError("specimen.cif is required")
+    if cfg["output"]["dir"] is None:
+        raise ConfigError("output.dir is required (absolute, or relative to the config file)")
+    for sec, key in PATH_KEYS[:3]:
+        v = cfg[sec][key]
+        if v is None:
+            continue
+        p = v["path"] if isinstance(v, dict) else v
+        if not Path(p).exists():
+            raise ConfigError(f"{sec}.{key}: file not found: {p}")
+    s = cfg["calibration"]["sampling"]
+    if s["method"] == "fixed" and not s.get("mrad_per_px"):
+        raise ConfigError("calibration.sampling.method = fixed needs mrad_per_px")
+    if s["method"] == "bf_disk" and cfg["experiment"]["vacuum"] is None:
+        raise ConfigError("calibration.sampling.method = bf_disk needs experiment.vacuum")
+    if cfg["postprocess"]["intensity"]["mode"] == "vacuum_calibrated" and cfg["experiment"]["vacuum"] is None:
+        raise ConfigError("postprocess.intensity.mode = vacuum_calibrated needs experiment.vacuum")
+    if cfg["postprocess"]["detector_blur"] == "auto" and cfg["experiment"]["vacuum"] is None:
+        raise ConfigError("postprocess.detector_blur = auto needs experiment.vacuum")
+    return cfg
+
+
+def load_config(path, overrides=(), check=True) -> dict:
+    cfg = deep_merge(DEFAULTS, _load_file(Path(path)))
+    cwd = Path.cwd()
+    for o in overrides:
+        cfg = deep_merge(cfg, _resolve_paths(parse_override(o), cwd))
+    if cfg["name"] is None:
+        cfg["name"] = Path(path).stem
+    for key in ("pattern", "vacuum"):
+        v = cfg["experiment"][key]
+        if isinstance(v, str):
+            cfg["experiment"][key] = {"path": v, "key": None}
+    return validate(cfg) if check else cfg
+
+
+def config_hash(cfg: dict, sections=SIM_SECTIONS, n=10) -> str:
+    blob = json.dumps({s: cfg[s] for s in sections}, sort_keys=True, default=str)
+    return hashlib.sha1(blob.encode()).hexdigest()[:n]
+
+
+def dump_config(cfg: dict, path) -> None:
+    Path(path).write_text(yaml.safe_dump(cfg, sort_keys=False))
