@@ -39,6 +39,9 @@ def main():
     ap.add_argument("--algo", default="TS")
     ap.add_argument("--max-iter", type=int, default=60)
     ap.add_argument("--thickness", type=float, nargs=2, default=[20.0, 600.0])
+    ap.add_argument("--every", type=int, default=2,
+                    help="keep every n-th exit plane: 2 halves GPU memory and time at 600 A (fits a 20 GB MIG slice) "
+                         "and left the Si 1758 optimum and its loss unchanged")
     ap.add_argument("--tilt", type=float, default=8.0)
     ap.add_argument("--theta", type=float, nargs=2, default=[84.0, 104.0])
     ap.add_argument("--list-from", help="read file names from this text file instead of listing --data-dir")
@@ -65,7 +68,7 @@ def main():
             "experiment": {"pattern": {"path": f"{a.data_dir}/{n}"},
                            "vacuum": {"path": f"{a.data_dir}/{near[1]}"},
                            "dose": {"time": hhmm(t), "references": refs}},
-            "simulation": {"thickness": {"max_A": float(a.thickness[1])}},
+            "simulation": {"thickness": {"max_A": float(a.thickness[1]), "every_n_slices": a.every}},
             "bo": {"algo": a.algo, "thickness_mode": "profile", "max_iter": a.max_iter,
                    "params": {"thickness_A": list(a.thickness), "tilt_y_mrad": [-a.tilt, a.tilt],
                               "tilt_x_mrad": [-a.tilt, a.tilt], "inplane_rotation_deg": list(a.theta)}},

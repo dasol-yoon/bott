@@ -22,6 +22,7 @@ experiment:
 simulation:
   thickness:
     max_A: 600.0
+    every_n_slices: 2
 bo:
   algo: TS
   thickness_mode: profile
