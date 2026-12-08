@@ -9,6 +9,8 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+
+import numpy as np
 from pathlib import Path
 
 import yaml
@@ -54,6 +56,10 @@ DEFAULTS = {
         "scan": {"mode": "unit_cells", "cells": [1, 1], "step_A": 0.3, "start_A": None, "end_A": None},
         "thickness": {"max_A": 500.0, "every_n_slices": 1},
         "device": "gpu",
+        # abtem = abTEM's Dask multislice (reference); cupy = bott/fastsim.py, the same physics without Dask, summing
+        # positions as it goes (matches abTEM to float32 rounding, several times faster, far less memory)
+        "engine": "abtem",
+        "window_px": None,                 # cupy only: null = full canvas (exact) | Np (Np x Np) | [Nx, Ny] window
     },
     "postprocess": {
         "resample": {"oversample": 8},
@@ -193,6 +199,11 @@ def validate(cfg: dict) -> dict:
     for k in ("thickness_A", "tilt_y_mrad", "tilt_x_mrad"):
         if cfg["bo"]["params"][k] is None:
             raise ConfigError(f"bo.params.{k} is required")
+    sm = cfg["simulation"]
+    if sm["engine"] not in ("abtem", "cupy"):
+        raise ConfigError(f"simulation.engine must be abtem or cupy, got {sm['engine']!r}")
+    if sm["window_px"] is not None and (sm["engine"] != "cupy" or min(np.atleast_1d(sm["window_px"])) < 16):
+        raise ConfigError("simulation.window_px needs simulation.engine: cupy and at least 16 px")
     if cfg["bo"]["params"]["thickness_A"][1] > cfg["simulation"]["thickness"]["max_A"]:
         raise ConfigError("bo.params.thickness_A upper bound exceeds simulation.thickness.max_A")
     blur = cfg["postprocess"]["detector_blur"]

@@ -106,6 +106,8 @@ class Simulator:
         self.phonons = bool(ph["enabled"])
         self._potential = None                       # static: built once, to t_max
         self._vacuum = None
+        self.engine = sm.get("engine", "abtem")
+        self._fast = None
 
     # -- construction -------------------------------------------------------------------------------------------
     def atoms(self):
@@ -192,8 +194,17 @@ class Simulator:
         n = int(np.ceil(n / self.every) * self.every)
         return max(self.every, min(n, self.n_slices_max))
 
+    def fast_engine(self):
+        """The :class:`bott.fastsim.FastEngine` of ``simulation.engine: cupy`` (built on first use)."""
+        if self._fast is None:
+            from bott.fastsim import FastEngine
+            self._fast = FastEngine(self, window_px=self.sm.get("window_px"))
+        return self._fast
+
     def vacuum(self):
         """The incident probe's diffraction pattern (thickness 0), same grid as stack()."""
+        if self._vacuum is None and self.engine == "cupy":
+            self._vacuum = self.fast_engine().vacuum()
         if self._vacuum is None:
             pot = self._first_potential()
             pr = self.probe(0.0, 0.0, pot)
@@ -208,6 +219,8 @@ class Simulator:
         pots = self.potential()
         pots = pots if isinstance(pots, list) else [pots]
         n = self.n_slices_for(t_stop)
+        if self.engine == "cupy":
+            return SimStack(*self.fast_engine().stack(tilt_y, tilt_x, n))
         acc, thick, samp = None, None, None
         for pot in pots:
             arr, thick, samp = self._stack_one(pot[:n], tilt_y, tilt_x)
