@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOTT refactor plan</title>
+<meta name="claude:search" content="A staged clean-up and refactor plan for a Bayesian-optimisation code that fits thickness and tilt to electron diffraction (PACBED) patterns. Covers file clean-up, a YAML configuration layer, explicit detector geometry with in-plane rotation, and thickness series from multislice exit planes. Engineering design document with a stage diagram, frame-convention diagram, ruled tables and a compatibility matrix.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering plan to be revised by its owner, then executed stage by stage
+   IDEA a central-bank style technical bulletin: decision first, stage map, ruled tables, conventions box
+   PICTURE stage dependency map (S0 to S6) with the behaviour-change boundary marked, plus a frame-convention diagram
+   COLOUR white ground, ink #14161a, deep teal #0b5d63 for stages, brick #b5361d for behaviour-changing work
+   TYPE Libre Caslon Text for headings, Inter for text, JetBrains Mono for code
+   LAYOUT title and summary across the top, stage map full width, then sections in one 1040px column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6eaeb);--mute:light-dark(#555b61,#9aa5a8);--rule:light-dark(#d9dcdf,#2a3538);--teal:light-dark(#0b5d63,#5cc0c6);--brick:light-dark(#b5361d,#ff8a70);--panel:light-dark(#f4f6f6,#132024);--ok:light-dark(#2d6a2d,#8fd18f);--warn:light-dark(#9a6200,#f0b95a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.58 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:40px 0 18px;border-bottom:1px solid var(--rule)}
+h1{font:700 clamp(30px,4.4vw,46px)/1.06 "Libre Caslon Text",Georgia,serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font:700 27px/1.15 "Libre Caslon Text",Georgia,serif;letter-spacing:-.01em;margin:46px 0 10px;text-wrap:balance}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:24px 0 6px}
+p{margin:0 0 12px;max-width:74ch}
+.lede{font-size:18px;max-width:76ch}
+.meta{color:var(--mute);font-size:14px;margin-top:10px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px;white-space:nowrap;background:var(--bg)}
+nav a{color:var(--teal);text-decoration:none;flex:none}
+nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+code{font:13.5px/1.4 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere;background:var(--panel);padding:1px 4px;border-radius:3px}
+pre{overflow-x:auto;background:var(--panel);padding:12px 14px;border-radius:4px;font:13px/1.5 "JetBrains Mono",monospace;margin:8px 0 14px}
+pre code{background:none;padding:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:6px 0 16px}
+th{text-align:left;font-weight:600;border-bottom:1.5px solid var(--ink);padding:7px 8px;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:7px 8px;vertical-align:top}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.same{background:color-mix(in srgb,var(--teal) 14%,transparent);color:var(--teal)}
+.chg{background:color-mix(in srgb,var(--brick) 15%,transparent);color:var(--brick)}
+.opt{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.y{color:var(--ok);font-weight:600}
+.n{color:var(--brick);font-weight:600}
+.e{color:var(--warn);font-weight:600}
+figure{margin:18px 0 22px}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px;max-width:82ch}
+.diagram svg{width:100%;height:auto;display:block}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--panel);border-radius:4px;padding:14px 16px;margin:12px 0 18px}
+.box p:last-child{margin-bottom:0}
+.stage{border-top:1px solid var(--rule);padding-top:4px}
+ul.t{padding-left:20px;margin:6px 0 12px}
+ul.t li{margin-bottom:6px}
+.acc{font-size:14.5px;border-left:3px solid var(--teal);padding:4px 0 4px 12px;margin:8px 0 16px;max-width:80ch}
+ol.dec li{margin-bottom:8px}
+footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none;max-width:40%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>BOTT refactor plan: freeze behaviour, clean up, configure, then fix the geometry</h1>
+<p class="lede">Six stages. The first three change no numbers: a regression safety net, a clean repo layout, and one YAML-driven entry point. The rest change the physics, each behind a switch whose default keeps today's result until a benchmark says otherwise. Stage 3 makes the scan commensurate and moves blur into an explicit detector model. Stage 4 adds in-plane rotation, simulating the crystal upright and rotating the pattern into the experimental frame. Stage 5 uses abTEM exit planes for thickness, with "feed every thickness to the BO" as an opt-in upgrade.</p>
+<p class="meta">Draft for review · 2026-12-08 · source of truth: <code>PLAN.md</code> on branch <code>chl-dev</code> · evidence: the companion review report (execution results of every runner and notebook)</p>
+</header>
+<nav class="scroll"><a href="#map">Stage map</a><a href="#s0">S0 baseline</a><a href="#s1">S1 clean-up</a><a href="#s2">S2 config</a><a href="#s3">S3 forward model</a><a href="#s4">S4 rotation</a><a href="#s5">S5 exit planes</a><a href="#matrix">Matrix</a><a href="#decisions">Decisions</a></nav>
+
+<section id="map">
+<h2>Numbers stay identical until stage 3</h2>
+<figure class="diagram">
+<svg viewBox="0 0 1000 250" role="img" aria-label="Stage map: S0 baseline, S1 clean-up and S2 config change no numbers; S3 forward-model fixes, then S4 rotation and S5 exit planes in parallel, then S6 documentation.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="12.5" fill="currentColor">
+<rect x="6" y="18" width="438" height="190" rx="6" fill="color-mix(in srgb,var(--teal) 7%,transparent)" stroke="none"/>
+<rect x="458" y="18" width="536" height="190" rx="6" fill="color-mix(in srgb,var(--brick) 6%,transparent)" stroke="none"/>
+<text x="16" y="38" fill="var(--teal)" font-weight="600">No behaviour change: golden tests must pass bit-for-bit</text>
+<text x="468" y="38" fill="var(--brick)" font-weight="600">Behaviour change: behind switches, default = old, flip by benchmark</text>
+<g stroke="currentColor" fill="var(--bg)" stroke-width="1.3">
+<rect x="20" y="80" width="120" height="74" rx="4"/><rect x="165" y="80" width="120" height="74" rx="4"/><rect x="310" y="80" width="120" height="74" rx="4"/>
+<rect x="475" y="80" width="140" height="74" rx="4"/><rect x="650" y="52" width="160" height="62" rx="4"/><rect x="650" y="132" width="160" height="62" rx="4"/><rect x="845" y="80" width="135" height="74" rx="4"/>
+</g>
+<g stroke="currentColor" stroke-width="1.3" marker-end="url(#a)" fill="none">
+<line x1="140" y1="117" x2="163" y2="117"/><line x1="285" y1="117" x2="308" y2="117"/><line x1="430" y1="117" x2="473" y2="117"/>
+<polyline points="615,108 632,108 632,83 648,83"/><polyline points="615,126 632,126 632,163 648,163"/>
+<polyline points="810,83 827,83 827,108 843,108"/><polyline points="810,163 827,163 827,126 843,126"/>
+</g>
+<g text-anchor="middle">
+<text x="80" y="106" font-weight="600">S0 baseline</text><text x="80" y="124" fill="var(--mute)">unit + golden tests</text><text x="80" y="140" fill="var(--mute)">benchmarks</text>
+<text x="225" y="106" font-weight="600">S1 clean-up</text><text x="225" y="124" fill="var(--mute)">remove, archive</text><text x="225" y="140" fill="var(--mute)">new layout</text>
+<text x="370" y="106" font-weight="600">S2 config</text><text x="370" y="124" fill="var(--mute)">YAML + run_bo.py</text><text x="370" y="140" fill="var(--mute)">runner parity</text>
+<text x="545" y="106" font-weight="600">S3 forward model</text><text x="545" y="124" fill="var(--mute)">exp / sim / detector</text><text x="545" y="140" fill="var(--mute)">scan, blur, calib fixes</text>
+<text x="730" y="78" font-weight="600">S4 rotation</text><text x="730" y="96" fill="var(--mute)">upright sim → rotate DP</text>
+<text x="730" y="158" font-weight="600">S5 exit planes</text><text x="730" y="176" fill="var(--mute)">5a required · 5b opt-in</text>
+<text x="912" y="106" font-weight="600">S6 docs</text><text x="912" y="124" fill="var(--mute)">README, matrix</text><text x="912" y="140" fill="var(--mute)">final report</text>
+</g>
+<text x="16" y="232" fill="var(--mute)" font-size="12">Each stage is its own branch stacked on the previous one; nothing is merged into chl-dev or pushed without approval. S4 and S5 are independent once S3 lands.</text>
+</g>
+</svg>
+<figcaption>Figure 1. Stage dependencies. The teal zone is pure refactoring, verified against golden outputs from today's code. The brick zone changes results and is gated by config switches.</figcaption>
+</figure>
+</section>
+
+<section id="s0" class="stage">
+<h2>S0 · Freeze today's numbers before touching anything</h2>
+<ul class="t">
+<li><b>Unit tests</b> (CPU, under 1 min): resampler intensity conservation and centring, BF-disk radius on synthetic disks (a hot-pixel case is marked <code>xfail</code>, to be fixed in S3), tile shapes and remainders, <code>SSE</code> shapes, and <code>solve()</code>'s ε clamp and pixel = ε·patch + δ identity.</li>
+<li><b>Golden set</b> (GPU, <code>slow</code> marker): <code>simulate_cbed</code> for code_A and code_B at three fixed (t, tilt), and the first three EICF proposals with a fixed seed. Stored as small <code>.npz</code> under <code>tests/golden/</code>.</li>
+<li><b>Baseline benchmark</b>: time and peak memory per simulation for every live config. Measured so far: Si-A 13 s, GaO 43 s (it scans the whole 48.6 Å supercell).</li>
+</ul>
+<p class="acc">Done when <code>pytest</code> is green (with the known xfails), the golden files are committed and the baseline table is reported.</p>
+</section>
+
+<section id="s1" class="stage">
+<h2>S1 · Every tracked file earns its place</h2>
+<div class="two">
+<div>
+<h3>Remove (verified by execution)</h3>
+<table class="stack"><thead><tr><th>Files</th><th>Reason</th></tr></thead><tbody>
+<tr><td data-l="Files"><code>.DS_Store</code>, <code>bott/._*.py</code></td><td data-l="Reason">macOS metadata; add to .gitignore</td></tr>
+<tr><td data-l="Files">STO28 runner + <code>.sub</code> + loop</td><td data-l="Reason">runs into <code>TypeError … 'eps_bound'</code></td></tr>
+<tr><td data-l="Files"><code>scripts/domain.py</code>, <code>run.sub</code></td><td data-l="Reason">same TypeError</td></tr>
+<tr><td data-l="Files"><code>submit.sub</code></td><td data-l="Reason">calls a missing <code>runner.py</code></td></tr>
+<tr><td data-l="Files"><code>*_notfix.sub</code></td><td data-l="Reason">only the partition differs</td></tr>
+<tr><td data-l="Files"><code>bott/bott/</code> shim, <code>todos.txt</code></td><td data-l="Reason">replaced by <code>pip install -e .</code>; superseded</td></tr>
+<tr><td data-l="Files">2 unreferenced data files</td><td data-l="Reason">confirm with the team first</td></tr>
+</tbody></table>
+</div>
+<div>
+<h3>Target layout</h3>
+<pre><code>bott/          package
+configs/       YAML (S2)
+scripts/
+  run_bo.py    single entry point
+  runners/     old runner_file/ (until S2 parity)
+  slurm/       submit.sub + sweep.sh
+  calibrate/   BF disk, rotation
+  analysis/    convergence, landscapes
+  bench/       benchmarks
+data/          + README (provenance)
+tests/  docs/reports/
+archive/       + README (inventory)
+README.md CHANGELOG.md PLAN.md
+pyproject.toml environment.yml</code></pre>
+</div>
+</div>
+<h3>Notebooks leave the working tree</h3>
+<p>No notebooks outside <code>archive/</code>. Each one moves to <code>archive/notebooks/YYYY-MM-DD_topic.ipynb</code>, with outputs stripped (62 MB today). <code>archive/README.md</code> maps each new name to its old path, last author and date, purpose, last working environment and reason for archiving. The two analyses still in use become scripts: convergence plots (today's <code>plot.ipynb</code>, which hard-codes <code>n_init = 2</code> and so breaks on current runs) and loss landscapes.</p>
+<p class="acc">Done when the root holds only the listed files, golden tests pass unchanged, and no reference to a removed path survives in code, configs or docs.</p>
+</section>
+
+<section id="s2" class="stage">
+<h2>S2 · One YAML file describes a run from detector to acquisition function</h2>
+<p>A validated schema (dataclasses + <code>yaml.safe_load</code>), CLI overrides (<code>--set bo.algo=EI</code>), and the resolved config saved next to every result. Simulation post-processing is always in experimental pixels and always applied after resampling onto the experimental grid.</p>
+<pre><code>name: si_A
+experiment:   {pattern: …tif, vacuum_ref: …tif,
+               preprocess: {dead_pixels: none, background: none, center: auto, crop: null}}
+calibration:  {convergence_angle_mrad: 30.0,
+               sampling: {method: bf_disk, threshold: 0.5, robust: false},
+               rotation_deg: 0.0, flip: none}
+specimen:     {cif: …Si_110_77A.cif, extent_A: [77.3, 77.3], frozen_phonons: {enabled: false, …}}
+simulation:   {energy_eV: 300000, semiangle_mrad: 30.0, lateral_sampling_A: 0.115,
+               slice_thickness_A: 3.8, max_angle_mrad: 40.1,
+               scan: {mode: window, start_A: [35,35], end_A: [40,40], step_A: 0.3},
+               thickness: {mode: single}, device: gpu}
+postprocess:  {resample: {method: area, oversample: 8}, crop: null,
+               detector_blur_px: 1.0, intensity: {mode: vacuum_calibrated, scale: 1000}}
+bo:           {params: {thickness_A: [10,500], tilt_row_mrad: [-10,10], tilt_col_mrad: [-10,10]},
+               algo: EICF, n_init: 7, max_iter: 50, reduction: {type: square, num_tiles: 3},
+               tile_scale: auto, loss: {type: SSE, dp_pow: 1}, eicf: {eps_base: 10, eps_c: 1.5}}
+output:       {dir: ~/scratch/bott-runs, cache: true}</code></pre>
+<ul class="t">
+<li>Configs: <code>si_A</code>, <code>si_B</code>, <code>si_B_phonon</code>, <code>sto38</code>, <code>gao</code>, <code>hfo</code>, <code>synthetic_sto</code> and a shared <code>_base.yaml</code>. The old "zoom the GT to the sim shape" path survives as a flagged legacy option.</li>
+<li>Results go to <code>&lt;dir&gt;/&lt;name&gt;/&lt;config_hash&gt;/&lt;algo&gt;/trial_n.pt</code>. The simulation cache key stops rounding parameters to integers.</li>
+<li>A generic SLURM <code>submit.sub</code> and <code>sweep.sh</code> replace the eight per-experiment scripts.</li>
+</ul>
+<p class="acc">Done when each config reproduces its old runner's golden patterns and first BO proposals bit-for-bit. Only then is <code>scripts/runners/</code> deleted.</p>
+</section>
+
+<section id="s3" class="stage">
+<h2>S3 · Three explicit stages: experiment, simulation, detector</h2>
+<p><code>experiment.py</code> loads, preprocesses and calibrates. <code>simulation.py</code> wraps abTEM, merging <code>simulate_cbed</code> with <code>SimuAbTEM</code> from <code>refactor_CHL</code>, and returns a thickness stack. <code>detector.py</code> maps any simulated pattern onto the experimental grid (rotation, resampling, crop, blur in px, intensity). The detector step applies to every simulated pattern, synthetic ground truth included; today that GT is never blurred.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Fix</th><th>Switch</th><th>Test / benchmark</th><th>Kind</th></tr></thead><tbody>
+<tr><td data-l="Fix">Scan an integer number of unit cells</td><td data-l="Switch"><code>scan.mode: unit_cells</code></td><td data-l="Test / benchmark">zero-tilt antisymmetry below 10⁻³ (today 1.3 %)</td><td data-l="Kind"><span class="pill chg">changes results</span></td></tr>
+<tr><td data-l="Fix">Robust BF-disk calibration</td><td data-l="Switch"><code>sampling.robust: true</code></td><td data-l="Test / benchmark">hot-pixel test passes; A/B still 0.999 mrad/px</td><td data-l="Kind"><span class="pill same">same on clean data</span></td></tr>
+<tr><td data-l="Fix">Blur moves into the detector model</td><td data-l="Switch">always</td><td data-l="Test / benchmark">exp-path golden unchanged; synthetic GT becomes a zero-loss point</td><td data-l="Kind"><span class="pill chg">synthetic only</span></td></tr>
+<tr><td data-l="Fix">Tile scale from actual pixel counts</td><td data-l="Switch"><code>tile_scale: auto</code></td><td data-l="Test / benchmark">80/3 gives 26, 26, 28 px tiles</td><td data-l="Kind"><span class="pill chg">small</span></td></tr>
+<tr><td data-l="Fix"><code>evaluate_true</code> default-params trap; falsy <code>detector_angle</code>; <code>'mps'</code> device</td><td data-l="Switch">n/a</td><td data-l="Test / benchmark">unit tests</td><td data-l="Kind"><span class="pill same">bug fix</span></td></tr>
+</tbody></table></div>
+<p class="acc">Benchmark: on Si-A/B, old vs commensurate scan. Report time per simulation and how far the best (t, tilt) moves over three trials; that decides the default.</p>
+</section>
+
+<section id="s4" class="stage">
+<h2>S4 · Simulate upright, rotate the pattern, report tilt in the detector frame</h2>
+<p>The experimental pattern is never interpolated. The crystal is simulated with its axes along abTEM's x and y, and the detector model rotates the simulated pattern into the experimental frame in the same single interpolation that changes the sampling. The BO parameters are tilts in the experimental frame, converted to abTEM's frame for each simulation.</p>
+<div class="two">
+<figure class="diagram">
+<svg viewBox="0 0 470 300" role="img" aria-label="Frame conventions: the simulated pattern in abTEM's x,y frame is rotated by theta into the experimental row,col frame; the tilt vector proposed in the experimental frame is rotated by minus theta before it goes to abTEM.">
+<defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="12.5" fill="currentColor">
+<text x="12" y="22" font-weight="600">Sim frame S (abTEM)</text>
+<text x="258" y="22" font-weight="600">Exp frame E (detector)</text>
+<g stroke="currentColor" stroke-width="1.3" fill="none">
+<rect x="30" y="40" width="180" height="180" rx="2"/><rect x="270" y="40" width="180" height="180" rx="2"/>
+</g>
+<g stroke="currentColor" stroke-width="1.4" marker-end="url(#b)">
+<line x1="120" y1="130" x2="120" y2="205"/><line x1="120" y1="130" x2="195" y2="130"/>
+<line x1="360" y1="130" x2="360" y2="205"/><line x1="360" y1="130" x2="435" y2="130"/>
+</g>
+<text x="126" y="214">x = axis −2 (rows)</text><text x="160" y="122" text-anchor="middle">y = axis −1</text>
+<text x="366" y="214">row</text><text x="420" y="122" text-anchor="middle">col</text>
+<g stroke="var(--teal)" stroke-width="1.5" fill="none">
+<rect x="78" y="88" width="84" height="84" transform="rotate(0 120 130)"/>
+<rect x="318" y="88" width="84" height="84" transform="rotate(-25 360 130)"/>
+</g>
+<g stroke="var(--brick)" stroke-width="2" marker-end="url(#b)">
+<line x1="360" y1="130" x2="392" y2="90" color="var(--brick)"/>
+<line x1="120" y1="130" x2="166" y2="107" color="var(--brick)"/>
+</g>
+<text x="398" y="86" fill="var(--brick)">τ_E</text><text x="170" y="101" fill="var(--brick)">τ_S</text>
+<path d="M214,250 C260,272 300,272 342,250" stroke="var(--teal)" stroke-width="1.5" fill="none" marker-end="url(#b)" color="var(--teal)"/>
+<text x="278" y="292" text-anchor="middle" fill="var(--teal)">pattern: k_E = R(θ)·F·k_S</text>
+<path d="M342,236 C300,252 260,252 214,236" stroke="var(--brick)" stroke-width="1.5" fill="none" marker-end="url(#b)" color="var(--brick)"/>
+<text x="278" y="232" text-anchor="middle" fill="var(--brick)">tilt: τ_S = F⁻¹·R(−θ)·τ_E</text>
+</g>
+</svg>
+<figcaption>Figure 2. The crystal (teal square) is upright in S and appears rotated in E. Proposed tilts live in E and are rotated back before simulation. F is an optional handedness swap.</figcaption>
+</figure>
+<div>
+<div class="box">
+<p><b>Conventions, to be fixed by tests before code depends on them</b></p>
+<p>abTEM arrays are <code>(…, kx, ky)</code>: <code>tilt_x</code> acts on rows. This was verified numerically on 2026-12-08.</p>
+<p>R(θ) acts on (row, col) column vectors, and positive θ turns +row towards +col. With <code>imshow(origin='upper')</code> that should appear counter-clockwise on screen; verify by test, not by eye.</p>
+<p>Rotation and swap have |det| = 1, so the solid-angle factor stays (s_E/s_S)² and intensity conservation carries over.</p>
+<p>Coverage after rotation: the sim's max angle must be at least the exp grid's half-diagonal (A: 56.5 mrad) and at most the anti-alias cutoff λ/(3Δx) (A at 0.115 Å: 57.0 mrad, just fits; B at 112² needs Δx ≤ 0.083 Å). The config loader enforces both.</p>
+</div>
+</div>
+</div>
+<h3>Tests first</h3>
+<ul class="t">
+<li>An off-centre Gaussian at a known k_S, rotated by +30°, must land at R(θ)k_S in experimental pixels, with and without the swap.</li>
+<li>Round trip: resample-with-rotation equals rotate-then-resample, within interpolation tolerance. Intensity is conserved for θ ≠ 0.</li>
+<li>Tilt frame: a thick crystal simulated with τ_E along +row, for θ ∈ {0, 30°, −8°}, must show its antisymmetric part along +row every time.</li>
+</ul>
+<h3>Then the data path changes</h3>
+<p>Start from the raw 128² TIFFs: centre and crop only. Fit θ with a calibration script (registration on an annulus outside the BF disk). Today's files were made with <code>scipy.ndimage.rotate(raw, −8°)</code>, so |θ| ≈ 8°; the sign in the R(θ) convention comes out of the first test, which also settles the handedness question from the review. Then compare old (offline-rotated exp, θ = 0) against new (raw exp, fitted θ) on Si A/B: best (t, τ), loss, and the re-fitted blur. The new path removes interpolation blur from the experimental data.</p>
+</section>
+
+<section id="s5" class="stage">
+<h2>S5 · Exit planes give the whole thickness series from one multislice</h2>
+<p><code>Potential(…, exit_planes=N)</code> returns the wave every N slices, and <code>SimuAbTEM</code> on <code>refactor_CHL</code> already plumbs it. Choose a slice thickness commensurate with the CIF stacking period (Si [110]: 3.867 Å = c/2 instead of 3.8 Å) so every plane is a whole-layer thickness. That replaces today's 7.73 Å <code>ceil(t/c)·c</code> staircase. The scan average must happen inside the dask graph: done naively, 289 positions × ~130 planes × 317² floats is about 15 GB.</p>
+<div class="two">
+<div>
+<h3><span class="pill chg">5a required</span> exit-plane model, BO unchanged</h3>
+<ul class="t">
+<li>BO still proposes (t, τ). Each call simulates to the plane at or above t and uses the plane nearest t. The cost is the same as today, the resolution is finer, and the stack is cached.</li>
+<li>Post-BO polish: one run to t_max at the best tilt, then argmin over all planes, giving t* and a loss-vs-thickness curve.</li>
+<li>Equivalence test: a plane from the long run vs a separate single-thickness run.</li>
+</ul>
+</div>
+<div>
+<h3><span class="pill opt">5b opt-in</span> feed every thickness to the BO</h3>
+<ul class="t">
+<li>Each evaluation runs to t_max (about 2× today's mean cost) and yields N_t observations.</li>
+<li><b>B1 profile:</b> 2-D BO over tilt with f(τ) = minₜ loss. The smallest change; EICF needs tile outputs at t*(τ).</li>
+<li><b>B2 all planes:</b> keep the 3-D GP and add every (t_i, τ) point, subsampled once the GP grows (50 × 130 = 6.5k points).</li>
+</ul>
+</div>
+</div>
+<p class="acc">Benchmark 5b against 5a on synthetic GT and Si A/B, five or more trials each: simulations needed to reach |Δt| &lt; 2 Å and |Δτ| &lt; 0.5 mrad, wall time split into simulation, GP and acquisition, and final loss. The default stays 5a unless 5b wins clearly.</p>
+</section>
+
+<section id="matrix">
+<h2>Compatibility matrix (planned; every cell is untested until its stage reports)</h2>
+<div class="scroll"><table>
+<thead><tr><th>Feature</th><th>Static pot.</th><th>Phonons</th><th>EI/KG/TS</th><th>EICF</th><th>Exp GT</th><th>Synthetic GT</th><th>Domain tiles</th><th>Legacy zoom path</th></tr></thead>
+<tbody>
+<tr><td>Config layer (S2)</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="e">deprecated</td></tr>
+<tr><td>Commensurate scan (S3)</td><td class="y">yes</td><td class="y">yes</td><td>n/a</td><td>n/a</td><td class="y">yes</td><td class="y">yes</td><td>n/a</td><td class="y">yes</td></tr>
+<tr><td>Blur in detector (S3)</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="e">GT now blurred</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>Rotation + flip (S4)</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="e">GT rotated too</td><td class="e">exp-frame tiles</td><td class="n">unsupported</td></tr>
+<tr><td>Exit planes 5a (S5)</td><td class="y">yes</td><td class="e">verify per-plane averaging</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>All-thickness BO 5b (S5)</td><td class="y">yes</td><td class="e">expected</td><td class="y">B1, B2</td><td class="e">needs t*(τ) / per-plane tiles</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="n">unsupported</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="decisions">
+<h2>Decisions for your review</h2>
+<ol class="dec">
+<li>Order of S4 and S5. They are independent after S3; rotation first fixes the geometry that the thickness work would benchmark against.</li>
+<li>Retire the legacy zoom-GT path (STO38, GaO, HFO, simulated) after S2? Moving them to the calibrated path needs vacuum references, which only the Si data have.</li>
+<li>Default scan after the S3 benchmark. Whole unit cells cost about 5× more probe positions than the 5×5 Å window, or need a coarser step.</li>
+<li>Detector blur default. Today it's 1 px; the vacuum-edge fit gives 0.75 px including offline-rotation blur. Re-fit after S4.</li>
+<li>Should θ (and maybe a sampling-scale factor) become BO parameters, or stay fixed calibrations?</li>
+<li>Archive outputs: strip in place (history keeps them), or move the archive to its own branch?</li>
+<li>Which data files are canonical inputs? <code>260628_rot13_resized.tiff</code> and <code>pacbed_1_deadpix_rot_crop.tiff</code> were rotated and resized offline, so their geometry is unknown without the raw files.</li>
+</ol>
+</section>
+
+<footer>Source of truth: <code>PLAN.md</code> on <code>chl-dev</code>. Execution evidence for every clean-up item is in <code>docs/reports/2026-12-08-bott-codebase-review.html</code>.</footer>
+</div>
+</body>
+</html>
