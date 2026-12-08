@@ -59,11 +59,13 @@ class ForwardModel:
             raise ValueError("detector_blur = auto needs an experimental vacuum reference")
         return fit_blur_sigma(self.exp.vacuum, self.sim_vacuum(blurred=False))
 
-    def target(self):
-        """The experimental pattern in the units of :meth:`pattern` (float64)."""
-        g = self.exp.pattern.astype(np.float64)
+    def target(self, exp=None):
+        """The experimental pattern (``exp``, default the one this model was built for) in the units of
+        :meth:`pattern` (float64)."""
+        exp = self.exp if exp is None else exp
+        g = exp.pattern.astype(np.float64)
         if self.mode == "vacuum_calibrated":
-            return g / self.exp.vacuum.sum() * self.sim_vacuum().sum() * self.scale
+            return g / exp.vacuum.sum() * self.sim_vacuum().sum() * self.scale
         if self.mode == "sum":
             return g / g.sum() * self.scale
         return g

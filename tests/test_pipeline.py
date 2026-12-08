@@ -1,0 +1,56 @@
+"""End to end on a self-generated target: the truth has zero loss, profile mode recovers the thickness, CLI runs."""
+import dataclasses
+
+import numpy as np
+import pytest
+
+from bott.config import load_config
+from tests.conftest import REPO, gpu_available
+
+pytestmark = [pytest.mark.slow, pytest.mark.skipif(not gpu_available(), reason="needs a GPU")]
+TRUTH = dict(thickness_A=60.0, tilt_y_mrad=1.0, tilt_x_mrad=-2.0, inplane_rotation_deg=30.0)
+
+
+OVR = ["experiment.preprocess.crop=[64,64]", "simulation.thickness.max_A=120", "specimen.extent_A=[30,30]",
+        "postprocess.intensity.mode=sum", "bo.params.thickness_A=[10,120]", "calibration.inplane_rotation_deg=30",
+        "bo.params.inplane_rotation_deg=[0,60]", "bo.reduction.num_tiles=2"]
+
+
+@pytest.fixture(scope="module")
+def problem():
+    from bott.pipeline import Problem
+    cfg = load_config(REPO / "configs/si_1758.yaml", OVR)    # crop 64 reaches 32 mrad: beyond the 30 mrad BF disk
+    pr = Problem(cfg)
+    truth = pr.fm.pattern(TRUTH["thickness_A"], TRUTH["tilt_y_mrad"], TRUTH["tilt_x_mrad"], TRUTH["inplane_rotation_deg"])
+    exp = dataclasses.replace(pr.exp, pattern=truth)
+    return Problem(cfg, exp=exp, forward=pr.fm)
+
+
+def test_truth_has_zero_loss(problem):
+    assert problem.loss_at(60.0, 1.0, -2.0, 30.0) < 1e-12
+    l = [problem.loss_at(60.0, 1.0 + d, -2.0, 30.0) for d in (0.25, 0.5, 1.0)]
+    assert 0 < l[0] < l[1] < l[2]
+
+
+def test_param_names_and_theta(problem):
+    assert problem.names == ["thickness_A", "tilt_y_mrad", "tilt_x_mrad", "inplane_rotation_deg"]
+    assert problem.theta_period == 180.0
+
+
+def test_profile_mode_recovers_thickness(problem):
+    from bott.pipeline import Problem
+    cfg = load_config(REPO / "configs/si_1758.yaml", OVR + ["bo.thickness_mode=profile"])
+    pp = Problem(cfg, exp=problem.exp, forward=problem.fm)
+    assert pp.names == ["tilt_y_mrad", "tilt_x_mrad", "inplane_rotation_deg"]
+    img, info = pp.evaluate([1.0, -2.0, 30.0])
+    assert abs(info["thickness_A"] - 60.0) < 1.0                      # nearest exit plane (dz = 1.92 A)
+    t, loss = pp.loss_stack(1.0, -2.0, 30.0, t_stop=120)
+    assert abs(t[np.argmin(loss)] - 60.0) < 1.0
+
+
+def test_cli_check(capsys):
+    from bott.cli import main
+    assert main(["check", "--config", str(REPO / "configs/si_1758.yaml"), "--set", "simulation.thickness.max_A=100",
+                 "--set", "bo.params.thickness_A=[10,100]"]) == 0
+    out = capsys.readouterr().out
+    assert "0.9974 mrad/px" in out and "theta period 180.0 deg" in out

@@ -1,0 +1,30 @@
+# Shared defaults for the Si [110] Andromeda data set (300 kV, 30 mrad). Every key is documented in
+# bott/config.py:DEFAULTS. Paths are absolute or relative to the file that declares them.
+calibration:
+  convergence_angle_mrad: 30.0
+  sampling: {method: bf_disk, threshold: 0.5, robust: true}
+specimen:
+  cif: ../data/si/Si_110.cif
+  extent_A: [76.0, 76.0]
+  rotation_symmetry_order: auto
+simulation:
+  energy_eV: 300000.0
+  semiangle_mrad: 30.0
+  lateral_sampling_A: 0.10          # crop 80 px needs ~58 mrad; 0.115 A only reaches 57 mrad after anti-aliasing
+  grid: commensurate
+  scan: {mode: unit_cells, cells: [1, 1], step_A: 0.3}
+  thickness: {max_A: 400.0}
+postprocess:
+  detector_blur: none
+  intensity: {mode: vacuum_calibrated, scale: 1000.0}
+bo:
+  algo: EICF
+  n_init: 7
+  max_iter: 50
+  thickness_mode: direct
+  reduction: {type: square, num_tiles: 3}
+  tile_scale: auto
+  loss: {type: SSE, dp_pow: 1.0}
+  eicf: {eps_base: 10.0, eps_c: 1.5, mc_samples: 512}
+output:
+  dir: /home/cl2696/scratch/bott-runs
