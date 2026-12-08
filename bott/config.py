@@ -42,6 +42,7 @@ DEFAULTS = {
         "defocus_A": 0.0,
         "aberrations": {},
         "lateral_sampling_A": 0.115,
+        "grid": "commensurate",            # commensurate (whole pixels per unit cell, exact lattice symmetry) | sampling
         "slice_thickness_A": "auto",       # auto = CIF c / (number of distinct atomic layers along z)
         "parametrization": "lobato",
         "projection": "finite",
@@ -84,6 +85,7 @@ ENUMS = {
     ("bo", "thickness_mode"): {"direct", "profile"},
     ("bo", "reduction", "type"): {"square", "domain", "domain8quad", "circular", "long"},
     ("simulation", "device"): {"gpu", "cpu"},
+    ("simulation", "grid"): {"commensurate", "sampling"},
 }
 SIM_SECTIONS = ("experiment", "calibration", "specimen", "simulation", "postprocess")
 

@@ -38,6 +38,20 @@ def golden_sim():
                         abtem_version=abtem.__version__, note="old convention: abTEM (kx, ky) arrays, probe tilt=(tx, ty)")
 
 
+def golden_sim_commensurate():
+    """Same as golden_sim but with slice thickness c/2 of the legacy CIF, so the crystal is a whole number of slices.
+
+    The new Simulator only supports commensurate slicing, so this is the set the exact old->new mapping is tested on.
+    """
+    from bott.physics_models import simulate_cbed
+    raw = []
+    for t, tx, ty in POINTS:
+        p = dict(CODE_A, vertical_sampling=7.73394931 / 2)
+        raw.append(simulate_cbed(t, tx, ty, p, device_simu="gpu", scan_coords=SCAN))
+    np.savez_compressed(OUT / "sim_code_A_commensurate.npz", points=np.array(POINTS), raw=np.array(raw),
+                        slice_thickness=7.73394931 / 2, cell_c=7.73394931)
+
+
 def fake_physics(thickness, tilt_x, tilt_y, device_simu=None, params_abtem=None, scan_coords=None):
     """Cheap smooth stand-in for a PACBED: a 24x24 Gaussian whose centre and width depend on (t, tx, ty)."""
     y, x = np.mgrid[:24, :24].astype(float)
@@ -74,3 +88,4 @@ if __name__ == "__main__":
     which = sys.argv[1:] or ["bo", "sim"]
     if "bo" in which: golden_bo()
     if "sim" in which: golden_sim()
+    if "simc" in which: golden_sim_commensurate()

@@ -20,3 +20,13 @@ def gpu_available():
 @pytest.fixture(scope="session")
 def repo():
     return REPO
+
+
+def sim_cfg(cif, **over):
+    """Minimal config dict for bott.simulation.Simulator (tests)."""
+    from bott.config import DEFAULTS, deep_merge
+    cfg = deep_merge(DEFAULTS, {"specimen": {"cif": str(cif)}})
+    for k, v in over.items():
+        sec, key = k.split("__", 1)
+        cfg = deep_merge(cfg, {sec: {key: v}})
+    return cfg
