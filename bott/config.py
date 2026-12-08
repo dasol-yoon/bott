@@ -18,6 +18,10 @@ DEFAULTS = {
     "experiment": {
         "pattern": None,                   # {path, key} or a path string; .tif/.tiff/.npy/.hdf5/.h5
         "vacuum": None,                    # same form; needed for bf_disk calibration and vacuum_calibrated intensity
+        # Probe-current drift (cold FEG): null, or {time: "HH:MM" of the pattern, references: [{time, path, key}, ...]}.
+        # The vacuum counts used by vacuum_calibrated intensity are then interpolated in time between the references
+        # (constant outside their range); `vacuum` still supplies the disk shape (calibration, blur, centre).
+        "dose": None,
         "preprocess": {
             "flip": "none",                # none | ud | lr | transpose | rot180 | antitranspose
             "dead_pixels": {"method": "none", "threshold": 10.0},
@@ -120,6 +124,11 @@ def _resolve_paths(d: dict, root: Path) -> dict:
                 v["path"] = _resolve(v["path"], root)
         else:
             d[sec][key] = _resolve(v, root)
+    dose = (d.get("experiment") or {}).get("dose")
+    if isinstance(dose, dict):
+        for r in dose.get("references") or []:
+            if isinstance(r, dict) and r.get("path") is not None:
+                r["path"] = _resolve(r["path"], root)
     return d
 
 
@@ -155,7 +164,23 @@ def _get(d, keys):
     return d
 
 
+def _validate_dose(cfg):
+    d = cfg["experiment"].get("dose")
+    if d is None:
+        return
+    if not isinstance(d, dict) or d.get("time") is None or not d.get("references"):
+        raise ConfigError("experiment.dose needs time and a non-empty list of references [{time, path, key}]")
+    if cfg["experiment"]["vacuum"] is None:
+        raise ConfigError("experiment.dose needs experiment.vacuum (the shape reference)")
+    for r in d["references"]:
+        if not isinstance(r, dict) or r.get("time") is None or r.get("path") is None:
+            raise ConfigError(f"experiment.dose.references entries need time and path, got {r!r}")
+        if not Path(r["path"]).exists():
+            raise ConfigError(f"experiment.dose.references: file not found: {r['path']}")
+
+
 def validate(cfg: dict) -> dict:
+    _validate_dose(cfg)
     for keys, allowed in ENUMS.items():
         v = _get(cfg, keys)
         if v not in allowed:

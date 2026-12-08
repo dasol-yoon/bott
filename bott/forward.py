@@ -69,7 +69,7 @@ class ForwardModel:
         exp = self.exp if exp is None else exp
         g = exp.pattern.astype(np.float64)
         if self.mode == "vacuum_calibrated":
-            return g / exp.vacuum.sum() * self.sim_vacuum().sum() * self.scale
+            return g / exp.vacuum_counts * self.sim_vacuum().sum() * self.scale
         if self.mode == "sum":
             return g / g.sum() * self.scale
         return g

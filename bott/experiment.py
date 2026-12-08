@@ -30,6 +30,12 @@ class ExpData:
     center_px: tuple                    # fractional (row, col) of the optical axis in the cropped arrays
     info: dict = field(default_factory=dict)
     vacuum_center_px: tuple | None = None   # the vacuum disk's own centre in the same crop (a separate scan)
+    dose_scale: float = 1.0             # probe current at the pattern's time relative to the shape vacuum's
+
+    @property
+    def vacuum_counts(self):
+        """Vacuum counts that calibrate the pattern: the cropped vacuum's sum, corrected for probe-current drift."""
+        return None if self.vacuum is None else float(self.vacuum.sum()) * self.dose_scale
 
     @property
     def shape(self):
@@ -164,6 +170,44 @@ def crop_about(img, center, shape):
     return img[r0:r0 + shape[0], c0:c0 + shape[1]], (center[0] - r0, center[1] - c0)
 
 
+def parse_time(t) -> float:
+    """'HH:MM' or 'HHMM' (or an int HHMM) -> minutes since midnight."""
+    t = str(t).strip().replace(":", "")
+    if not t.isdigit() or len(t) not in (3, 4):
+        raise ValueError(f"time must be HH:MM or HHMM, got {t!r}")
+    return int(t[:-2]) * 60 + int(t[-2:])
+
+
+def interpolate_counts(t, times, counts) -> float:
+    """Linear interpolation of counts in time; constant (nearest reference) outside the references' range."""
+    o = np.argsort(times)
+    return float(np.interp(t, np.asarray(times, float)[o], np.asarray(counts, float)[o]))
+
+
+def _total_counts(spec, dead):
+    a = load_pattern(spec)
+    if dead["method"] == "median":
+        a = remove_dead_pixels(a, dead["threshold"])[0]
+    return float(a.sum())
+
+
+def _dose_scale(ex, dead):
+    d = ex.get("dose")
+    if d is None:
+        return 1.0, None
+    t = parse_time(d["time"])
+    refs = sorted(d["references"], key=lambda r: parse_time(r["time"]))
+    times = [parse_time(r["time"]) for r in refs]
+    i = int(np.searchsorted(times, t))
+    used = sorted({max(i - 1, 0), min(i, len(refs) - 1)})      # the bracketing references (or the nearest one)
+    counts = {j: _total_counts(refs[j], dead) for j in used}
+    c = interpolate_counts(t, [times[j] for j in used], [counts[j] for j in used])
+    c_vac = _total_counts(ex["vacuum"], dead)
+    info = {"time": d["time"], "references_used": [refs[j]["time"] for j in used],
+            "reference_counts": [counts[j] for j in used], "interpolated_counts": c, "shape_vacuum_counts": c_vac}
+    return c / c_vac, info
+
+
 def load_experiment(cfg) -> ExpData:
     ex, cal = cfg["experiment"], cfg["calibration"]
     pp = ex["preprocess"]
@@ -204,5 +248,8 @@ def load_experiment(cfg) -> ExpData:
         center_c, off = center, (0, 0)
     vac_c = None if vac_center is None else (vac_center[0] - off[0], vac_center[1] - off[1])
     info.update(mrad_per_px=mrad, center_in_crop=center_c)
+    scale, dinfo = _dose_scale(ex, pp["dead_pixels"])
+    if dinfo is not None:
+        info["dose"] = {**dinfo, "dose_scale": scale}
     return ExpData(pattern=pat, vacuum=vac, mrad_per_px=float(mrad), center_px=tuple(center_c), info=info,
-                   vacuum_center_px=None if vac_c is None else tuple(vac_c))
+                   vacuum_center_px=None if vac_c is None else tuple(vac_c), dose_scale=float(scale))

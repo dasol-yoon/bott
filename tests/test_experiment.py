@@ -95,3 +95,43 @@ def test_center_auto_uses_pattern_disk_and_vacuum_keeps_its_own(tmp_path):
     assert e.vacuum_center_px == pytest.approx((62.73 - r0, 63.47 - c0), abs=0.03)
     cfg2 = deep_merge(cfg, {"experiment": {"preprocess": {"center": "vacuum"}}})
     assert load_experiment(cfg2).center_px == pytest.approx(e.vacuum_center_px, abs=1e-9)
+
+
+def test_interpolate_counts_linear_in_time_and_constant_outside():
+    from bott.experiment import interpolate_counts, parse_time
+    assert parse_time("17:58") == parse_time("1758") == 17 * 60 + 58
+    times, counts = [parse_time("17:50"), parse_time("18:22"), parse_time("18:50")], [100.0, 90.0, 80.0]
+    assert interpolate_counts(parse_time("18:06"), times, counts) == pytest.approx(95.0)     # halfway 17:50-18:22
+    assert interpolate_counts(parse_time("18:22"), times, counts) == pytest.approx(90.0)
+    assert interpolate_counts(parse_time("17:44"), times, counts) == pytest.approx(100.0)    # before: nearest
+    assert interpolate_counts(parse_time("19:10"), times, counts) == pytest.approx(80.0)     # after: nearest
+
+
+def test_dose_block_rescales_vacuum_counts_by_interpolated_probe_current(tmp_path):
+    """A cold FEG's probe current drifts: the vacuum counts used to calibrate the pattern are interpolated in time
+    between the vacuum references, while the shape reference (calibration, blur, centre) stays the nearest vacuum."""
+    from bott.config import DEFAULTS, deep_merge
+    base = aa_disk(128, 30.0, (63.0, 64.0))
+    np.save(tmp_path / "p.npy", 0.8 * base)
+    for name, f in (("v1", 1.0), ("v2", 0.9), ("v3", 0.6)):
+        np.save(tmp_path / f"{name}.npy", f * base)
+    ref = lambda n, t: {"time": t, "path": str(tmp_path / f"{n}.npy"), "key": None}   # noqa: E731
+    cfg = deep_merge(DEFAULTS, {"experiment": {"pattern": {"path": str(tmp_path / "p.npy"), "key": None},
+                                               "vacuum": {"path": str(tmp_path / "v1.npy"), "key": None},
+                                               "preprocess": {"crop": [80, 80]}}})
+    e0 = load_experiment(cfg)
+    assert e0.dose_scale == 1.0 and e0.vacuum_counts == pytest.approx(e0.vacuum.sum())
+    cfg["experiment"]["dose"] = {"time": "18:06", "references": [ref("v1", "17:50"), ref("v2", "18:22"),
+                                                                  ref("v3", "18:50")]}
+    e = load_experiment(cfg)
+    assert e.dose_scale == pytest.approx(0.95, rel=1e-6)                 # (1.0 + 0.9) / 2 relative to v1
+    assert e.vacuum_counts == pytest.approx(0.95 * e.vacuum.sum(), rel=1e-6)
+    assert e.info["dose"]["references_used"] == ["17:50", "18:22"]
+
+
+def test_dose_block_validation():
+    from bott.config import ConfigError, DEFAULTS, deep_merge, validate
+    cfg = deep_merge(DEFAULTS, {"experiment": {"pattern": "p.npy", "vacuum": None,
+                                               "dose": {"time": "18:06", "references": []}}})
+    with pytest.raises(ConfigError, match="experiment.dose"):
+        validate(cfg)
