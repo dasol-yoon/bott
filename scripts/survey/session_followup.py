@@ -44,6 +44,32 @@ def collect(results, trial=1):
     return rows
 
 
+def collect_passes(results, trial=1):
+    """collect() over several results directories; each row's ``pass`` is its directory name."""
+    rows = []
+    for d in results:
+        for r in collect(d, trial):
+            r["pass"] = Path(d).name
+            rows.append(r)
+    return rows
+
+
+def merge_rows(rows):
+    """One row per set: the pass with the lowest loss (the same data and loss, so losses compare across passes,
+    whatever their bounds), sorted by set name. ``other_passes`` keeps what the others found."""
+    best = {}
+    for r in rows:
+        if r["name"] not in best or r["loss"] < best[r["name"]]["loss"]:
+            best[r["name"]] = r
+    out = []
+    for name in sorted(best):
+        b = dict(best[name])
+        b["other_passes"] = [{"pass": r["pass"], "loss": r["loss"], "at_bound": r["at_bound"]}
+                             for r in rows if r["name"] == name and r is not best[name]]
+        out.append(b)
+    return out
+
+
 def n_layers(t_A, slice_A=10.0, margin=1.2, lo=30, hi=72):
     """PtyRAD slices to cover ``margin`` x the BOTT thickness (vacuum either side absorbs the rest), within [lo, hi].
     Too thin an object compresses the residual slice lean, which is the tilt readout."""
@@ -96,8 +122,10 @@ def ptyrad_results(d):
 def cmd_summary(a):
     sys.path.insert(0, str(Path(__file__).parents[1] / "analysis"))
     from _style import SERIES, TEXT2, plt, setup
-    rows = collect(a.results, a.trial)
-    pty = ptyrad_results(a.ptyrad_dir) if a.ptyrad_dir else {}
+    rows = merge_rows(collect_passes(a.results, a.trial))
+    pty = {}
+    for d in (a.ptyrad_dir or []):
+        pty.update(ptyrad_results(d))
     for r in rows:
         r["ptyrad"] = pty.get(r["name"])
     if a.json:
@@ -112,6 +140,8 @@ def cmd_summary(a):
             s += "  t AT UPPER BOUND"
         if r["at_bound"]:
             s += "  AT BOUND: " + ",".join(r["at_bound"])
+        if r["other_passes"]:
+            s += f"  [{r['pass']}; " + ", ".join(f"{o['pass']} {o['loss']:.3f}" for o in r["other_passes"]) + "]"
         p = r["ptyrad"]
         if p:
             s += (f"   {p['theta_004_deg']:6.2f} {p['thickness_fwhm_A']:5.0f}  "
@@ -131,6 +161,10 @@ def cmd_summary(a):
     ax[0, 1].plot(tm, [r["tilt_y_mrad"] for r in rows], "o", color=SERIES[0], ms=7, label="tilt_y")
     ax[0, 1].plot(tm, [r["tilt_x_mrad"] for r in rows], "s", color=SERIES[1], ms=7, label="tilt_x")
     ax[0, 1].axhline(0, color=TEXT2, lw=0.8)
+    lim = max(20.0, 1.1 * max(abs(r[k]) for r in rows for k in ("tilt_y_mrad", "tilt_x_mrad")))
+    for lo, hi in ((17.5, lim), (-lim, -17.5)):                 # beyond ~1 deg the tilted propagator is approximate
+        ax[0, 1].axhspan(lo, hi, color=TEXT2, alpha=0.08, lw=0)
+    ax[0, 1].set_ylim(-lim, lim)
     ax[0, 1].set_ylabel("BOTT tilt (mrad)")
     ax[0, 1].legend(frameon=False, fontsize=8)
     ax[1, 0].plot(tm, [r["inplane_rotation_deg"] for r in rows], "o", color=SERIES[0], ms=7, label="BOTT")
@@ -162,8 +196,8 @@ def main():
     p.add_argument("--layers-min", type=int, default=30)
     p.add_argument("--layers-max", type=int, default=72)
     s = sub.add_parser("summary")
-    s.add_argument("--results", required=True)
-    s.add_argument("--ptyrad-dir")
+    s.add_argument("--results", required=True, nargs="+", help="one or more passes; the lowest loss per set wins")
+    s.add_argument("--ptyrad-dir", nargs="*")
     s.add_argument("--out")
     s.add_argument("--json")
     s.add_argument("--trial", type=int, default=1)
