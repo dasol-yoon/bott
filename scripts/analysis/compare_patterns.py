@@ -3,7 +3,7 @@
     python scripts/analysis/compare_patterns.py --config configs/si_1758.yaml --params 228 -0.1 2.4 93.2 --out f.png
     python scripts/analysis/compare_patterns.py --run ~/scratch/bott-runs/si_1758/<hash>/EICF/trial_0.pt --out f.png
 
-Panels: target, simulation (same colour scale, sqrt), difference (diverging, symmetric), and profiles along the
+Panels: target, simulation (each relative to its own inner-disk mean, shared window), difference (diverging, symmetric), and profiles along the
 row and column through the optical axis. Prints the normalised misfit R = sum((sim - exp)^2) / sum(exp^2).
 Several --params sets (each 4 numbers: t, tilt_y, tilt_x, theta) are drawn as extra rows.
 """
@@ -52,17 +52,24 @@ def main():
     c = pr.exp.center_px
     n = len(sets)
     fig, axs = plt.subplots(n, 4, figsize=(12, 3.0 * n), constrained_layout=True, squeeze=False)
-    vmax = np.sqrt(np.percentile(E, 99.9))
+    # window the display on the bright-field disk interior so its (weak) contrast is visible
+    rr = np.hypot(*(np.indices(E.shape) - np.asarray(pr.exp.center_px, float)[:, None, None]))
+    disk = rr < 0.8 * np.sqrt((E > 0.5 * E.max()).sum() / np.pi)  # inner 80 % of the bright-field disk
+    sims = [pr.fm.pattern(*p) for p in sets]
+    # image panels show relative contrast: each divided by its own inner-disk mean, one shared +/- window.
+    # The absolute intensity offset between sim and target is shown by the difference panel and the profiles.
+    rel = lambda X: X / X[disk].mean()  # noqa: E731
+    w = max(np.percentile(np.abs(rel(X)[disk] - 1), 99) for X in [E, *sims])
+    vmin, vmax = 1 - w, 1 + w
     out = []
-    for row, (p, lab) in enumerate(zip(sets, labels)):
-        S = pr.fm.pattern(*p)
+    for row, (p, lab, S) in enumerate(zip(sets, labels, sims)):
         R = float(((S - E) ** 2).sum() / (E ** 2).sum())
         loss = float(pr.objective.pixel_loss(torch.as_tensor(S[None])).squeeze())
         out.append((lab, p, R, loss))
         ax = axs[row]
-        ax[0].imshow(np.sqrt(np.clip(E, 0, None)), cmap="gray", vmin=0, vmax=vmax)
-        ax[0].set_title("target (sqrt)")
-        ax[1].imshow(np.sqrt(np.clip(S, 0, None)), cmap="gray", vmin=0, vmax=vmax)
+        ax[0].imshow(rel(E), cmap="gray", vmin=vmin, vmax=vmax)
+        ax[0].set_title(f"target / inner-disk mean (±{100 * w:.0f} %)", fontsize=8.5)
+        ax[1].imshow(rel(S), cmap="gray", vmin=vmin, vmax=vmax)
         ax[1].set_title(f"{lab}: t={p[0]:.0f} Å, tilt=({p[1]:+.2f}, {p[2]:+.2f}), θ={p[3]:.1f}°", fontsize=8.5)
         dm = np.percentile(np.abs(S - E), 99.5)
         im = ax[2].imshow(S - E, cmap=DIV, vmin=-dm, vmax=dm)
@@ -77,7 +84,7 @@ def main():
         ax[3].plot(E[:, j0] + E.max() * 0.6, color=TEXT2, lw=2, ls="--", label="target, column (offset)")
         ax[3].plot(S[:, j0] + E.max() * 0.6, color=SERIES[1], lw=1.5, label="sim, column (offset)")
         ax[3].set_xlabel("pixel")
-        ax[3].legend(fontsize=6.5, loc="upper right")
+        ax[3].legend(fontsize=6.5, loc="lower center", frameon=False)
     fig.suptitle(a.title or cfg["name"], fontsize=10)
     fig.savefig(a.out)
     for lab, p, R, loss in out:
