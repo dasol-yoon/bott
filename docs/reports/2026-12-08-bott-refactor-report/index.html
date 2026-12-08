@@ -71,9 +71,9 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <h2>Thickness, θ and tilt_x agree with PtyRAD; tilt_y is about 2.5 mrad apart</h2>
 <div class="kpis">
 <div class="kpi"><div class="k">Simulated Si [110] (quanpty truth)</div><div class="v">199.7 Å · 35.1° · (1.20, −2.07)</div><div class="s">best of 3 EICF runs; truth 199.7 Å, 35.0°, (1.2, −2.1) mrad. BO best loss 0.0530 is below the truth's 0.0532 (cross-simulator floor)</div></div>
-<div class="kpi"><div class="k">Si 1758 experiment, static model</div><div class="v">219 Å · 94.0° · (2.33, 4.78)</div><div class="s">loss 0.672 (zero tilt: 1.066, MEP values: 0.857); an independent altas run gives (2.47, 4.75), 94.3°, 217 Å</div></div>
+<div class="kpi"><div class="k">Si 1758 experiment, static model</div><div class="v">219 Å · 94.0° · (2.33, 4.78)</div><div class="s">loss 0.672 (zero tilt: 1.066). 7 independent EICF/EI runs agree within ±0.07 mrad, ±0.1°, ±1 Å</div></div>
 <div class="kpi"><div class="k">Si 1758, 8 frozen-phonon configs</div><div class="v">228 Å · 93.1° · (2.56, 5.40)</div><div class="s">loss 0.566 at eval 12 of 60 (still running on altas); MEP FWHM thickness 228 Å, MEP θ 93.2–93.4°</div></div>
-<div class="kpi"><div class="k">Convention cross-checks</div><div class="v">4 of 4 pass</div><div class="s">tilt sign, θ handedness (rotated atoms), quanpty target, PtyRAD reconstruction of BOTT's own 4D data</div></div>
+<div class="kpi"><div class="k">PtyRAD on the same 4D data</div><div class="v">230 Å · 93.4° · (≈−0.5, ≈3.7)</div><div class="s">FWHM thickness, θ from 004, tilt where the residual slice lean of fixed-tilt reconstructions crosses zero. Conventions: 4 of 4 cross-checks pass</div></div>
 </div>
 <p>All runs use profile mode: BO searches tilt and θ, and each evaluation picks the best exit plane. Loss is the EICF tile loss on an 80×80 crop with vacuum-calibrated intensity.</p>
 </section>
@@ -89,7 +89,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <h2>Simulated PACBED: recovered down to the cross-simulator floor</h2>
 <p>The target was made with quanpty, not BOTT, so the test also covers the convention and simulator differences. Parameters: Si [110], 199.7 Å, tilt (1.2, −2.1) mrad, θ 35°; 32×32 probe positions at 0.5 Å; 80-pixel detector at the experimental calibration (<code>scripts/synthetic/make_quanpty_pacbed.py</code>). BO bounds were thickness 20–260 Å, tilt ±6 mrad and θ 0–90°, a full Si [110] period being 180°.</p>
 <figure><img src="figures/compare_synthetic.png" alt="Simulated target and BOTT patterns at the truth and at the BO optimum, with difference maps and line profiles."><figcaption>Rows: BOTT at the true parameters and at the EICF optimum. Image panels show each pattern divided by its own inner-disk mean. At the truth the loss is 0.0532 (R = 0.0002); the BO optimum is slightly lower at 0.0530. The residual is horizontal striping in the quanpty target: its 16 Å scan window is not a whole number of unit cells, while BOTT averages exactly one unit cell. That striping sets the 0.053 floor.</figcaption></figure>
-<figure><img src="figures/convergence_synthetic.png" alt="Best loss and tilt error against BO evaluations for EICF and EI in profile mode."><figcaption>Best loss so far (left) and tilt error of the best point (right) for EICF (3 trials, shaded min–max) and EI (1 trial). EICF reaches the floor by evaluation 16–20 in two trials and by 45 in the third. Final tilt errors: 0.04, 0.17 and 0.69 mrad, the last along tilt_x, where the loss is flat. TBD_ALGOS</figcaption></figure>
+<figure><img src="figures/convergence_synthetic.png" alt="Best loss and tilt error against BO evaluations for five algorithms in profile mode."><figcaption>Best loss so far (left) and tilt error of the best point (right), median over 3 trials, shaded min–max. TS, EI and EICF reach the cross-simulator floor; KG and Random do not within 60 evaluations. Numbers are in the <a href="#bench">benchmark table</a>.</figcaption></figure>
 </section>
 
 <section id="experiment">
@@ -170,7 +170,21 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 </tbody></table></div>
 <p>The best tilt does not move at this grid's 0.5 mrad resolution, so by the plan's own threshold the switch was not forced. The unit-cell scan is kept as the default anyway. A window that is not a whole number of unit cells is not a true position average: it raises the loss by 60% and shifts the thickness, the same striping that sets the floor of the quanpty target. The window scan remains available as a faster screening option.</p>
 <h3>BO algorithms</h3>
-<p>TBD_ALGOTABLE</p>
+<p>Synthetic target (truth known), 3 trials × 60 evaluations each, on altas 2g.20gb MIG slices. "Floor" means best loss ≤ 0.0545, within 3% of the cross-simulator floor. Values are median [min–max] over trials (<code>scripts/analysis/bench_table.py</code>).</p>
+<div class="scroll"><table>
+<thead><tr><th>Algorithm, mode</th><th class="num">final loss</th><th class="num">|tilt error| mrad</th><th class="num">|θ error| °</th><th class="num">|t error| Å</th><th class="num">reached floor (eval)</th><th class="num">sim s / eval</th><th class="num">GP + acq s / eval</th></tr></thead>
+<tbody>
+<tr><td><b>TS, profile</b></td><td class="num">0.0526</td><td class="num"><b>0.18</b> [0.16–0.22]</td><td class="num"><b>0.03</b> [0.00–0.05]</td><td class="num">0.0</td><td class="num"><b>3/3</b> (32 [31–37])</td><td class="num">24.7</td><td class="num">0.4</td></tr>
+<tr><td>EI, profile</td><td class="num">0.0535</td><td class="num">0.29 [0.19–0.45]</td><td class="num">0.13 [0.11–0.17]</td><td class="num">0.0</td><td class="num">3/3 (38 [20–42])</td><td class="num">24.7</td><td class="num">0.2</td></tr>
+<tr><td>EICF, profile</td><td class="num">0.0530</td><td class="num">0.35 [0.17–0.69]</td><td class="num">0.14 [0.06–0.18]</td><td class="num">0.0 [0–1.9]</td><td class="num">2/3 (17, 17)</td><td class="num">24.9</td><td class="num">29.6*</td></tr>
+<tr><td>EICF, direct</td><td class="num">0.0528</td><td class="num">0.29 [0.23–0.38]</td><td class="num">0.07 [0.02–0.07]</td><td class="num">1.1 [0.3–1.9]</td><td class="num">3/3 (43 [22–52])</td><td class="num">14.4</td><td class="num">48.4</td></tr>
+<tr><td>KG, profile</td><td class="num">0.097</td><td class="num">1.21 [0.93–1.47]</td><td class="num">0.46 [0.03–0.96]</td><td class="num">1.9 [1.9–3.8]</td><td class="num">0/3</td><td class="num">24.4</td><td class="num">10.1</td></tr>
+<tr><td>Random, profile</td><td class="num">0.097</td><td class="num">1.45 [0.48–1.97]</td><td class="num">1.15 [0.03–1.28]</td><td class="num">1.9 [1.9–7.7]</td><td class="num">0/3</td><td class="num">24.6</td><td class="num">0.1</td></tr>
+<tr><td>Random, direct</td><td class="num">0.290</td><td class="num">1.13 [0.47–3.92]</td><td class="num">1.91 [0.54–3.62]</td><td class="num">18.8 [2–77]</td><td class="num">0/3</td><td class="num">9.1</td><td class="num">0.1</td></tr>
+</tbody></table></div>
+<p class="meta">* EICF profile trials 0–2 ran partly before the thread fix; their acquisition times after the fix were 15–37 s.</p>
+<figure><img src="figures/convergence_profile_vs_direct.png" alt="Convergence of EICF and Random with thickness profiled over exit planes versus thickness as a BO dimension."><figcaption>Profile against direct thickness. For EICF both reach the floor, profile in fewer evaluations and with the exact thickness plane; direct mode costs less simulation per step but more acquisition, and lands 1–2 Å off. For Random, profiling thickness turns a 4-D search into 3-D and cuts the final loss 3×.</figcaption></figure>
+<p><b>Reading.</b> TS in profile mode is the most reliable here: all three trials hit the floor, it gives the smallest tilt and θ errors, and its acquisition is about 75× cheaper than EICF's. EICF is the fastest when it converges (17 evaluations) but stalled once, 0.69 mrad off, along the shallow direction. Three trials are too few to separate TS, EI and EICF statistically. KG and Random are clearly worse. <b>Experimental reproducibility</b> (Si 1758, static model, profile mode): all seven completed EICF and EI runs land at tilt (2.32–2.46, 4.69–4.84) mrad, θ 93.97–94.19°, t 217–219 Å, loss 0.671–0.672, so the estimate is precise to about ±0.07 mrad. Its accuracy is limited by the model, as the tilt_y comparison with PtyRAD shows. BOTT's θ is 0.6–0.8° above PtyRAD's 93.4°.</p>
 </section>
 
 <section id="impl">
@@ -222,9 +236,9 @@ python scripts/analysis/compare_patterns.py --config configs/si_1758.yaml --para
 <thead><tr><th>Feature</th><th>Setting</th><th>Status</th><th>Reason / evidence</th></tr></thead>
 <tbody>
 <tr><td>Profile mode</td><td>EICF, EI</td><td class="y">works</td><td>synthetic (4 runs) and Si 1758 (3 runs)</td></tr>
-<tr><td>Profile mode</td><td>TS, KG, Random</td><td class="e">TBD_M1</td><td>altas array 112875</td></tr>
-<tr><td>Direct mode (thickness as a BO dimension)</td><td>EICF, Random</td><td class="e">TBD_M2</td><td>altas array 112875; slow pipeline test covers the code path</td></tr>
-<tr><td>Direct mode</td><td>EI, TS, KG</td><td class="e">untested</td><td>cancelled from the benchmark (above)</td></tr>
+<tr><td>Profile mode</td><td>TS, KG, Random</td><td class="y">works</td><td>synthetic benchmark; TS is the most reliable, KG and Random do not reach the floor in 60 evaluations</td></tr>
+<tr><td>Direct mode (thickness as a BO dimension)</td><td>EICF, Random</td><td class="y">works</td><td>synthetic: EICF 3/3 at the floor, thickness 1–2 Å off the plane grid; Si 1758 direct runs still on altas</td></tr>
+<tr><td>Direct mode</td><td>TS, KG</td><td class="e">untested</td><td>cancelled from the synthetic benchmark; EI direct runs only on Si 1758 (altas)</td></tr>
 <tr><td>θ in BO</td><td>any crystal with a CIF</td><td class="y">works</td><td>period from spglib; tested for Si, SrTiO<sub>3</sub>, hcp, P1</td></tr>
 <tr><td>θ in BO</td><td>cell with c not along the beam</td><td class="n">unsupported</td><td><code>rotation_order</code> raises; reorient the CIF first</td></tr>
 <tr><td>Frozen phonons</td><td>profile BO</td><td class="y">works</td><td>altas run 112881</td></tr>
