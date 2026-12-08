@@ -38,6 +38,10 @@ def main(argv=None):
     e, s = pr.exp, pr.fm.sim
     print(f"experiment: {e.shape} px, {e.mrad_per_px:.4f} mrad/px, centre {tuple(round(v, 2) for v in e.center_px)}, "
           f"BF radius {e.info['bf_radius_px']:.2f} px")
+    if "dose" in e.info:
+        d = e.info["dose"]
+        print(f"dose: pattern at {d['time']}, vacuum counts interpolated from {d['references_used']} "
+              f"-> scale {d['dose_scale']:.4f} relative to the shape vacuum")
     print(f"simulation: gpts {s.gpts()}, max angle {pr.fm.max_angle:.1f} mrad, dz {s.dz:.4f} A, "
           f"t_max {s.t_max} A, blur {pr.fm.det.sigma:.3f} px")
     print(f"BO params {pr.names} bounds {pr.bounds}; theta0 {pr.theta0} deg, theta period {pr.theta_period} deg")
