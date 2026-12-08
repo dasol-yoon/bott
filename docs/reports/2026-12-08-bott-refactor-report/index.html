@@ -144,7 +144,14 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 </tbody></table></div>
 <p>With the old physics, the new code is 1.6× faster per call and returns every thickness instead of one. The new defaults (half the slice thickness, unit-cell scan) cost about 2× more per call than that. Per BO evaluation in profile mode they are still about as fast as the legacy single-thickness call, and replace the 1-D thickness search the legacy BO did with a dense profile. GPU memory rises by 3–4 GB because the exit-plane stack is kept.</p>
 <h3>Scan mode (Q9: 0.5 mrad threshold)</h3>
-<p>TBD_Q9</p>
+<p>7×7 tilt grid (±1.5 mrad around (2, 4), 0.5 mrad step) at θ 93.2°, static model, best exit plane per point. The comparison is the unit-cell scan (default) against the legacy 5×5 Å window at a 0.3 Å step.</p>
+<div class="scroll"><table>
+<thead><tr><th>Scan</th><th class="num">best tilt (mrad)</th><th class="num">best thickness</th><th class="num">loss at best</th></tr></thead>
+<tbody>
+<tr><td>whole unit cell, commensurate grid (default)</td><td class="num">(+2.5, +4.5)</td><td class="num">221 Å</td><td class="num">0.682</td></tr>
+<tr><td>5×5 Å window, 0.3 Å step (legacy)</td><td class="num">(+2.5, +4.5)</td><td class="num">215 Å</td><td class="num">1.093</td></tr>
+</tbody></table></div>
+<p>The best tilt does not move at this grid's 0.5 mrad resolution, so by the plan's own threshold the switch was not forced. The unit-cell scan is kept as the default anyway. A window that is not a whole number of unit cells is not a true position average: it raises the loss by 60% and shifts the thickness, the same striping that sets the floor of the quanpty target. The window scan remains available as a faster screening option.</p>
 <h3>BO algorithms</h3>
 <p>TBD_ALGOTABLE</p>
 </section>
@@ -186,6 +193,7 @@ python scripts/analysis/compare_patterns.py --config configs/si_1758.yaml --para
 <li><b><code>max_iter</code> is not part of the run hash</b>, so a finished run can be extended by resuming its checkpoint.</li>
 <li><b>Legacy code kept importable</b> under <code>bott/legacy/</code>; the one unimportable file (<code>visualization.py</code>, which imports a missing <code>.metrics</code>) is in <code>archive/pending_removal/</code>. Nothing was deleted, per Q11.</li>
 <li><b>altas synthetic benchmark trimmed.</b> Direct-mode EI, TS and KG (9 tasks) were cancelled, because direct versus profile is answered by EICF and Random alone. The array is throttled to 4 to leave MIG slices for other users.</li>
+<li><b>altas jobs restarted with pinned threads.</b> The nodes do not bind jobs to their cores, so each BO process started 257 threads on a 256-core node (load average 306). The EICF acquisition step on altas took 350–840 s, against about 7 s locally. The SLURM scripts now set <code>OMP/MKL/OpenBLAS/NUMBA_NUM_THREADS</code> to the allocated CPUs. All BOTT arrays were cancelled and resubmitted from the same code snapshot (d49072c), so running trials resumed from their checkpoints. The algorithm benchmark's wall-time column therefore counts only evaluations made after the restart.</li>
 </ol>
 </section>
 
