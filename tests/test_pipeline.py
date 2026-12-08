@@ -54,3 +54,20 @@ def test_cli_check(capsys):
                  "--set", "bo.params.thickness_A=[10,100]"]) == 0
     out = capsys.readouterr().out
     assert "0.9974 mrad/px" in out and "theta period 180.0 deg" in out
+
+
+def test_run_writes_checkpoint_profile_curve_and_resumes(problem, tmp_path):
+    from bott.config import deep_merge
+    from bott.pipeline import run
+    cfg = deep_merge(problem.cfg, {"output": {"dir": str(tmp_path), "save_patterns": True},
+                                   "bo": {"algo": "EI", "n_init": 3, "max_iter": 4,
+                                          "params": {"inplane_rotation_deg": None}}})
+    from bott.pipeline import Problem
+    pr = Problem(cfg, exp=problem.exp, forward=problem.fm)
+    res, best, out = run(cfg, problem=pr)
+    assert res.X.shape[0] == 4 and (out / "trial_0.pt").exists() and (out / "trial_0.config.yaml").exists()
+    curve = np.load(out / "trial_0_thickness_curve.npz")
+    assert curve["thickness_A"][np.argmin(curve["loss"])] == pytest.approx(best["thickness_polished_A"])
+    res2, _, _ = run(deep_merge(cfg, {"bo": {"max_iter": 5}}), problem=pr)       # resumes: 4 -> 5
+    np.testing.assert_allclose(res2.X[:4].numpy(), res.X.numpy())
+    assert res2.X.shape[0] == 5

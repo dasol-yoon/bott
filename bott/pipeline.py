@@ -79,8 +79,10 @@ class Problem:
 
 
 def run_dir(cfg) -> Path:
-    """<output.dir>/<name>/<hash of everything but algo/trial/device/output>/<algo>[_profile]."""
-    h = config_hash({**cfg, "bo": {k: v for k, v in cfg["bo"].items() if k not in ("algo", "trial", "device")}},
+    """<output.dir>/<name>/<hash of everything but algo/trial/device/max_iter/output>/<algo>[_profile].
+
+    max_iter is left out so that a larger budget resumes (extends) an existing run."""
+    h = config_hash({**cfg, "bo": {k: v for k, v in cfg["bo"].items() if k not in ("algo", "trial", "device", "max_iter")}},
                     sections=("experiment", "calibration", "specimen", "simulation", "postprocess", "bo"))
     tag = cfg["bo"]["algo"] + ("_profile" if cfg["bo"]["thickness_mode"] == "profile" else "")
     return Path(cfg["output"]["dir"]) / cfg["name"] / h / tag
@@ -103,6 +105,12 @@ def run(cfg, problem=None):
                  extra_meta=meta)
     best = res.best()
     best = {**pr.full_params([best[k] for k in pr.names]), **{k: v for k, v in best.items() if k != "profile"}}
+    # polish: one simulation to the top of the thickness range at the best tilt gives the loss at every exit plane
+    t, loss = pr.loss_stack(best["tilt_y_mrad"], best["tilt_x_mrad"], best["inplane_rotation_deg"], t_stop=pr.t_range[1])
+    sel = (t >= pr.t_range[0] - 1e-9) & (t <= pr.t_range[1] + 1e-9)
+    i = int(np.argmin(np.where(sel, loss, np.inf)))
+    best.update(thickness_polished_A=float(t[i]), loss_polished=float(loss[i]))
+    np.savez(out / f"trial_{trial}_thickness_curve.npz", thickness_A=t[sel], loss=loss[sel])
     log.info(f"best: {best}")
     if cfg["output"]["save_patterns"]:
         x = [best[k] for k in pr.names]
