@@ -114,3 +114,16 @@ def test_antialias_guard():
     from bott.simulation import Simulator
     with pytest.raises(ValueError, match="lateral_sampling_A <="):
         Simulator(small(simulation__lateral_sampling_A=0.2), 60.0)
+
+
+def test_frozen_phonons_loop_matches_static_at_zero_sigma_and_stays_normalised():
+    from bott.simulation import Simulator
+    ph0 = {"enabled": True, "n_configs": 2, "sigmas": 0.0, "seed": 1}
+    static = Simulator(small(), 40.0).stack(1.0, -2.0, 60.0).numpy()
+    zero = Simulator(small(specimen__frozen_phonons=ph0), 40.0).stack(1.0, -2.0, 60.0).numpy()
+    np.testing.assert_allclose(zero, static, rtol=1e-5, atol=1e-9)
+    s = Simulator(small(specimen__frozen_phonons={**ph0, "sigmas": 0.08}), 40.0)
+    hot = s.stack(1.0, -2.0, 60.0)
+    assert len(s.potential()) == 2
+    assert np.abs(hot.numpy()[-1] - static[-1]).sum() / static[-1].sum() > 1e-3
+    assert hot.numpy()[-1].sum() == pytest.approx(static[-1].sum(), rel=1e-3)

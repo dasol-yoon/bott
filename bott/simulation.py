@@ -140,15 +140,31 @@ class Simulator:
                                projection=sm["projection"], exit_planes=self.every if exit_planes else None, **kw)
 
     def potential(self):
-        """Static potential array to t_max (cached on the device). Frozen phonons: lazy, rebuilt per call."""
-        import abtem
-        if self.phonons:
-            ph = self.cfg["specimen"]["frozen_phonons"]
-            fp = abtem.FrozenPhonons(self.atoms(), num_configs=ph["n_configs"], sigmas=ph["sigmas"], seed=ph["seed"])
-            return self._build_potential(fp)
+        """Built potential to t_max, cached on the device. With frozen phonons: a list, one per configuration.
+
+        Configurations displace every atom by an independent normal(0, sigma) along x, y and z (the abTEM
+        FrozenPhonons model, directions 'xyz') with a seeded generator. They are built one at a time and averaged
+        in :meth:`stack`, so memory grows with the number of configurations, not with the multislice graph.
+        """
         if self._potential is None:
-            self._potential = self._build_potential(self.atoms()).build().compute(progress_bar=False)
+            if self.phonons:
+                ph = self.cfg["specimen"]["frozen_phonons"]
+                base = self.atoms()
+                rng = np.random.default_rng(ph["seed"])
+                pots = []
+                for _ in range(int(ph["n_configs"])):
+                    a = base.copy()
+                    a.positions += rng.normal(0.0, float(ph["sigmas"]), a.positions.shape)
+                    a.wrap()
+                    pots.append(self._build_potential(a).build().compute(progress_bar=False))
+                self._potential = pots
+            else:
+                self._potential = self._build_potential(self.atoms()).build().compute(progress_bar=False)
         return self._potential
+
+    def _first_potential(self):
+        p = self.potential()
+        return p[0] if isinstance(p, list) else p
 
     def probe(self, tilt_y, tilt_x, grid_like):
         import abtem
@@ -179,22 +195,30 @@ class Simulator:
     def vacuum(self):
         """The incident probe's diffraction pattern (thickness 0), same grid as stack()."""
         if self._vacuum is None:
-            pot = self.potential()
+            pot = self._first_potential()
             pr = self.probe(0.0, 0.0, pot)
             dp = pr.build().diffraction_patterns(max_angle=self.max_angle).compute(progress_bar=False)
             self._vacuum = (abtem_to_yx(dp.array), dp.angular_sampling[::-1])
         return self._vacuum
 
     def stack(self, tilt_y, tilt_x, t_stop=None) -> SimStack:
-        """Position-averaged PACBED at every exit plane in [0, t_stop], crystal frame, object tilt (tilt_y, tilt_x)."""
+        """Position-averaged PACBED at every exit plane in [0, t_stop], crystal frame, object tilt (tilt_y, tilt_x).
+        With frozen phonons, also averaged over the configurations."""
         t_stop = self.t_max if t_stop is None else float(t_stop)
-        pot = self.potential()
+        pots = self.potential()
+        pots = pots if isinstance(pots, list) else [pots]
         n = self.n_slices_for(t_stop)
-        sub = pot[:n] if not self.phonons else pot           # phonon potentials are cut via t_max only
+        acc, thick, samp = None, None, None
+        for pot in pots:
+            arr, thick, samp = self._stack_one(pot[:n], tilt_y, tilt_x)
+            acc = arr if acc is None else acc + arr
+        return SimStack(acc / len(pots), thick, samp)
+
+    def _stack_one(self, sub, tilt_y, tilt_x):
         probe = self.probe(tilt_y, tilt_x, sub)
         dp = probe.multislice(sub, scan=self.scan()).diffraction_patterns(max_angle=self.max_angle)
         names = [type(m).__name__ for m in dp.axes_metadata]
-        mean_axes = tuple(i for i, nm in enumerate(names) if nm in ("ScanAxis", "FrozenPhononsAxis"))
+        mean_axes = tuple(i for i, nm in enumerate(names) if nm == "ScanAxis")
         dp = dp.mean(mean_axes).compute(progress_bar=False)
         arr = abtem_to_yx(dp.array)
         if arr.ndim == 2:
@@ -207,7 +231,7 @@ class Simulator:
             xp = _xp(arr)
             arr = xp.concatenate([xp.asarray(vac)[None].astype(arr.dtype), arr], 0)
             thick = np.concatenate([[0.0], thick])
-        return SimStack(arr, thick, tuple(dp.angular_sampling[::-1]))
+        return arr, thick, tuple(dp.angular_sampling[::-1])
 
     def cbeds_4d(self, tilt_y, tilt_x, thickness, scan):
         """Individual CBEDs at one thickness for an arbitrary abTEM scan, without averaging.
