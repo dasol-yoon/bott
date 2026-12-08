@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026.12.08 (chl-dev refactor, branches chl-dev-s0 ... chl-dev-s4)
+- One convention everywhere (quanpty / PtyRAD): `(ky, kx)` patterns, PtyRAD object tilt `(tilt_y, tilt_x)`,
+  theta > 0 counter-clockwise as displayed. `docs/conventions.md`; exact legacy mapping `legacy_to_new`.
+- YAML configs with `extends:`, `--set` overrides and explicit paths (`bott/config.py`); CLI `bott-run run|check`.
+- Experiment loading from raw 4D HDF5 / TIFF / NPY (`bott/experiment.py`): dead pixels, BF-disk calibration, the
+  pattern's own disk centre by an edge fit, cropping without resampling.
+- Simulator (`bott/simulation.py`): potential built once and cached; every exit plane from one multislice; unit-cell
+  scan on a lattice-commensurate grid (exact crystal symmetry); frozen phonons as an explicit configuration loop.
+- Detector (`bott/detector.py`): rotation, cropping and resampling in one area-weighted interpolation; Gaussian
+  blur none | sigma_px | auto (fitted to the vacuum).
+- Forward model (`bott/forward.py`): detector-frame `(t, tilt, theta)` -> experimental grid, interpolation between
+  exit planes, intensity modes.
+- In-plane rotation theta as an optional BO parameter; rotation order from the CIF via spglib (`bott/symmetry.py`).
+- BO loop (`bott/bo.py`) independent of the physics, named parameters, checkpoint/resume, `thickness_mode: profile`;
+  reproduces the legacy EI / EICF proposals.
+- Data and figures: quanpty synthetic PACBED, BOTT 4D data for a PtyRAD round trip, loss landscapes, convention
+  figure, convergence plots (`scripts/`). Legacy notebooks and runners archived (`archive/`).
+
 ## 2025.04.17
 - Fix the incorrect `train_Y = pixelLoss` assignment for EI so it's fitting a GP model with maximization direction
 - Improve printing with best value, best params, etc.
