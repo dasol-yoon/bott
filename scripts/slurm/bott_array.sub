@@ -22,6 +22,10 @@ conda activate bott                     # conda's activate.d scripts are not nou
 set -u
 export PYTHONPATH=$PWD:${PYTHONPATH:-}
 export PYTHONUNBUFFERED=1
+# The nodes do not bind jobs to their cores: without these, torch/MKL/numba start one thread per node core
+# (256 on altas) and oversubscribe the node, slowing this job and everyone else on it.
+export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8} MKL_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8} \
+       OPENBLAS_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8} NUMBA_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8}
 nvidia-smi -L || true
 eval python $LINE
 echo "end $(date -Is)"

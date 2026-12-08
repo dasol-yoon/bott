@@ -14,6 +14,10 @@ PARAMS=$(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" "$1")
 echo "host $(hostname)  job ${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}  start $(date -Is)  params $PARAMS"
 source ~/miniforge3/etc/profile.d/conda.sh
 conda activate ptyrad-v1
+# The nodes do not bind jobs to their cores: without these, torch/MKL/numba start one thread per node core
+# (256 on altas) and oversubscribe the node, slowing this job and everyone else on it.
+export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8} MKL_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8} \
+       OPENBLAS_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8} NUMBA_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8}
 nvidia-smi -L || true
 ptyrad run "$PARAMS" --gpuid 0 --seed 0
 echo "end $(date -Is)"
