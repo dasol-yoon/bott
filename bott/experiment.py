@@ -29,6 +29,7 @@ class ExpData:
     mrad_per_px: float
     center_px: tuple                    # fractional (row, col) of the optical axis in the cropped arrays
     info: dict = field(default_factory=dict)
+    vacuum_center_px: tuple | None = None   # the vacuum disk's own centre in the same crop (a separate scan)
 
     @property
     def shape(self):
@@ -114,6 +115,42 @@ def bf_disk(img, threshold=0.5, robust=True):
     return r, (float(cy), float(cx))
 
 
+def bf_disk_edge(img, n_rays=360, iterations=3):
+    """Radius [px] and centre (row, col) of the bright-field disk from its edge: least-squares circle through the
+    local half-maximum crossing of the edge along radial rays.
+
+    The crossing is taken halfway between the profile's own inside level (linear fit over 0.72-0.9 r, extrapolated to
+    the edge) and outside level (1.1-1.3 r), so a brightness gradient across the disk (dynamical contrast, tilt) does not move it, unlike the
+    threshold centroid of :func:`bf_disk`. This is the centre of choice for a specimen pattern.
+    """
+    img = np.asarray(img, dtype=float)
+    r, c = bf_disk(img, 0.2, True)                 # low threshold: a coarse start that keeps the dim side
+    ang = np.linspace(0, 2 * np.pi, n_rays, endpoint=False)
+    for _ in range(iterations):
+        rs = np.linspace(0.7 * r, 1.35 * r, int(16 * r))
+        y = c[0] + np.outer(np.sin(ang), rs)
+        x = c[1] + np.outer(np.cos(ang), rs)
+        v = ndimage.map_coordinates(img, [y.ravel(), x.ravel()], order=1, mode="nearest").reshape(y.shape)
+        m_in = (rs > 0.72 * r) & (rs < 0.9 * r)
+        Ain = np.c_[np.ones(m_in.sum()), rs[m_in] - r]
+        coef = np.linalg.lstsq(Ain, v[:, m_in].T, rcond=None)[0]             # inside level, linear, at rs = r
+        outside = np.median(v[:, (rs > 1.1 * r) & (rs < 1.3 * r)], 1)
+        half = 0.5 * (coef[0] + outside)[:, None]
+        band = (rs > 0.85 * r) & (rs < 1.15 * r)
+        above = (v >= half) & band
+        idx = np.where(above.any(1), band.size - 1 - np.argmax(above[:, ::-1], 1), -1)   # last point above half
+        ok = (idx > 0) & (idx < len(rs) - 1)
+        i = idx[ok]
+        v0, v1 = v[ok, i], v[ok, i + 1]
+        f = np.clip((v0 - half[ok, 0]) / np.where(v0 != v1, v0 - v1, 1), 0, 1)
+        re = rs[i] + f * (rs[1] - rs[0])
+        py, px = c[0] + re * np.sin(ang[ok]), c[1] + re * np.cos(ang[ok])
+        A = np.c_[2 * py, 2 * px, np.ones(len(py))]
+        yc, xc, k = np.linalg.lstsq(A, py ** 2 + px ** 2, rcond=None)[0]
+        r, c = float(np.sqrt(k + yc ** 2 + xc ** 2)), (float(yc), float(xc))
+    return r, c
+
+
 def crop_about(img, center, shape):
     """Integer crop of ``shape`` whose geometric centre is as close as possible to ``center``.
 
@@ -146,13 +183,26 @@ def load_experiment(cfg) -> ExpData:
         mrad = cal["convergence_angle_mrad"] / r
     else:
         mrad = float(s["mrad_per_px"])
-    center = c if pp["center"] == "auto" else tuple(float(v) for v in pp["center"])
+    info.update(bf_radius_edge_px=bf_disk_edge(ref)[0])
+    vac_center = bf_disk_edge(vac)[1] if vac is not None else None
+    if pp["center"] == "auto":                     # the specimen pattern's own disk (scans can differ by ~0.3 px)
+        center = bf_disk_edge(pat)[1]
+    elif pp["center"] == "vacuum":
+        if vac_center is None:
+            raise ValueError("experiment.preprocess.center = vacuum needs experiment.vacuum")
+        center = vac_center
+    else:
+        center = tuple(float(v) for v in pp["center"])
+    info.update(center_raw_px=center, vacuum_center_raw_px=vac_center)
     if pp["crop"] is not None:
         shape = tuple(int(v) for v in pp["crop"])
         pat, center_c = crop_about(pat, center, shape)
+        off = (center[0] - center_c[0], center[1] - center_c[1])
         if vac is not None:
-            vac, _ = crop_about(vac, center, shape)
+            vac = vac[int(off[0]):int(off[0]) + shape[0], int(off[1]):int(off[1]) + shape[1]]
     else:
-        center_c = center
+        center_c, off = center, (0, 0)
+    vac_c = None if vac_center is None else (vac_center[0] - off[0], vac_center[1] - off[1])
     info.update(mrad_per_px=mrad, center_in_crop=center_c)
-    return ExpData(pattern=pat, vacuum=vac, mrad_per_px=float(mrad), center_px=tuple(center_c), info=info)
+    return ExpData(pattern=pat, vacuum=vac, mrad_per_px=float(mrad), center_px=tuple(center_c), info=info,
+                   vacuum_center_px=None if vac_c is None else tuple(vac_c))

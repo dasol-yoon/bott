@@ -62,3 +62,36 @@ def test_load_experiment_end_to_end(tmp_path):
     e = load_experiment(cfg)
     assert e.shape == (80, 80) and e.mrad_per_px == pytest.approx(0.999, abs=0.02)
     assert e.center_px == pytest.approx((63.6 - 24, 63.4 - 24), abs=0.05)
+
+
+def aa_disk(n, r, c, blur=1.0, ss=8):
+    """Area-weighted (anti-aliased) disk: its centre is defined to sub-pixel precision, unlike a thresholded one."""
+    from scipy.ndimage import gaussian_filter
+    y, x = (np.mgrid[:n * ss, :n * ss] + 0.5) / ss - 0.5
+    m = (np.hypot(y - c[0], x - c[1]) <= r).astype(float).reshape(n, ss, n, ss).mean((1, 3))
+    return gaussian_filter(m, blur)
+
+
+def test_bf_edge_centre_unbiased_by_interior_contrast():
+    from bott.experiment import bf_disk_edge
+    c0 = (62.76, 63.79)
+    y, x = np.mgrid[:128, :128]
+    img = aa_disk(128, 30.0, c0) * (1 + 0.5 * (x - c0[1]) / 30)        # brightness ramp across the disk (tilt-like)
+    r, c = bf_disk_edge(img)
+    assert r == pytest.approx(30.0, abs=0.1) and c == pytest.approx(c0, abs=0.06)   # 0.05 px under a +-50 % ramp
+    assert abs(bf_disk(img)[1][1] - c0[1]) > 1.0                       # the threshold centroid is pulled by pixels
+
+
+def test_center_auto_uses_pattern_disk_and_vacuum_keeps_its_own(tmp_path):
+    from bott.config import DEFAULTS, deep_merge
+    np.save(tmp_path / "p.npy", aa_disk(128, 30.0, (62.76, 63.79)))
+    np.save(tmp_path / "v.npy", aa_disk(128, 30.0, (62.73, 63.47)))
+    cfg = deep_merge(DEFAULTS, {"experiment": {"pattern": {"path": str(tmp_path / "p.npy"), "key": None},
+                                               "vacuum": {"path": str(tmp_path / "v.npy"), "key": None},
+                                               "preprocess": {"crop": [80, 80]}}})
+    e = load_experiment(cfg)
+    r0 = int(round(62.76 - 39.5)); c0 = int(round(63.79 - 39.5))
+    assert e.center_px == pytest.approx((62.76 - r0, 63.79 - c0), abs=0.03)
+    assert e.vacuum_center_px == pytest.approx((62.73 - r0, 63.47 - c0), abs=0.03)
+    cfg2 = deep_merge(cfg, {"experiment": {"preprocess": {"center": "vacuum"}}})
+    assert load_experiment(cfg2).center_px == pytest.approx(e.vacuum_center_px, abs=1e-9)

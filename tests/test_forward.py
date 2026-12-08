@@ -54,3 +54,16 @@ def test_theta_rotates_tilt_into_crystal_frame():
     fm.pattern(50.0, 0.0, 2.0, 90.0)
     (key,) = list(fm._cache.keys())
     assert key == pytest.approx((2.0, 0.0), abs=1e-9)
+
+
+def test_sim_vacuum_sits_on_the_vacuum_disk_centre():
+    import dataclasses
+    from bott.detector import Detector
+    from bott.forward import ForwardModel
+    fm = setup()
+    exp = dataclasses.replace(fm.exp, vacuum_center_px=(23.1, 23.95))
+    fm2 = ForwardModel(fm.cfg, exp)
+    vac, samp = fm2.sim.vacuum()
+    ref = Detector(exp.shape, 1.0, (23.1, 23.95), oversample=fm2.det.os).resample(vac, samp, 0.0)
+    np.testing.assert_allclose(fm2.sim_vacuum(blurred=False), ref.get() if hasattr(ref, "get") else ref, rtol=1e-9)
+    assert not np.allclose(fm2.sim_vacuum(blurred=False), fm.sim_vacuum(blurred=False), rtol=1e-3)

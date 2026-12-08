@@ -21,7 +21,7 @@ DEFAULTS = {
         "preprocess": {
             "flip": "none",                # none | ud | lr | transpose | rot180 | antitranspose
             "dead_pixels": {"method": "none", "threshold": 10.0},
-            "center": "auto",              # auto (BF-disk centroid of the vacuum, else of the pattern) | [row, col]
+            "center": "auto",              # auto (edge fit of the pattern's own BF disk) | vacuum | [row, col]
             "crop": None,                  # null | [rows, cols] around the centre
         },
     },

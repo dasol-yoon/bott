@@ -28,6 +28,8 @@ class ForwardModel:
         self.cfg, self.exp = cfg, exp
         pp = cfg["postprocess"]
         self.det = Detector(exp.shape, exp.mrad_per_px, exp.center_px, oversample=pp["resample"]["oversample"])
+        vc = exp.vacuum_center_px if exp.vacuum_center_px is not None else exp.center_px
+        self.det_vac = Detector(exp.shape, exp.mrad_per_px, vc, oversample=pp["resample"]["oversample"])
         ma = cfg["simulation"]["max_angle_mrad"]
         self.max_angle = self.det.max_angle_needed() if ma == "auto" else float(ma)
         if self.max_angle < self.det.corner_radius_mrad():
@@ -50,9 +52,11 @@ class ForwardModel:
 
     # -- references ---------------------------------------------------------------------------------------------
     def sim_vacuum(self, blurred=True):
+        """Simulated vacuum on the experimental vacuum's own grid (its disk centre; a separate scan)."""
         vac, samp = self.sim.vacuum()
-        out = self.det.resample(vac, samp, 0.0)
-        return _np(self.det.blur(out) if blurred else out)
+        self.det_vac.sigma = self.det.sigma
+        out = self.det_vac.resample(vac, samp, 0.0)
+        return _np(self.det_vac.blur(out) if blurred else out)
 
     def fit_blur(self):
         if self.exp.vacuum is None:
