@@ -66,10 +66,10 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <div class="wrap">
 <header>
 <h1>BOTT refactor plan: freeze behaviour, clean up, configure, then fix the geometry</h1>
-<p class="lede">Six stages. The first three change no numbers: a regression safety net, a clean repo layout, and one YAML-driven entry point. The rest change the physics, each behind a switch whose default keeps today's result until a benchmark says otherwise. Stage 3 makes the scan commensurate and moves blur into an explicit detector model. Stage 4 adds in-plane rotation: tilts are given in the detector frame, the crystal is simulated upright, and the pattern is rotated afterwards, with θ optionally a BO parameter. Stage 5 uses abTEM exit planes for thickness, with "feed every thickness to the BO" as an opt-in upgrade.</p>
-<p class="meta">Draft for review, revision 2 (rotation/tilt convention and TDD rules from your review) · 2026-12-08 · source of truth: <code>PLAN.md</code> on branch <code>chl-dev</code> · evidence: the companion review report (execution results of every runner and notebook)</p>
+<p class="lede">Six stages. The first three change no numbers: a regression safety net, a clean repo layout, and one YAML-driven entry point. The rest change the physics, each behind a switch whose default keeps today's result until a benchmark says otherwise. Stage 3 makes the scan commensurate and moves blur into an explicit detector model. Stage 4 adopts quanpty's diffraction and tilt convention (PtyRAD's) once and for all, and adds in-plane rotation: tilts are given in the detector frame, the crystal is simulated upright, and the pattern is rotated afterwards, with θ optionally a BO parameter. Stage 5 uses abTEM exit planes for thickness, with "feed every thickness to the BO" as an opt-in upgrade.</p>
+<p class="meta">Draft for review, revision 3 (your decisions on Q1–Q13 folded in; scope narrowed to Si and quanpty-simulated data) · 2026-12-08 · source of truth: <code>PLAN.md</code> on branch <code>chl-dev</code> · evidence: the companion review report (execution results of every runner and notebook)</p>
 </header>
-<nav class="scroll"><a href="#map">Stage map</a><a href="#s0">S0 baseline</a><a href="#s1">S1 clean-up</a><a href="#s2">S2 config</a><a href="#s3">S3 forward model</a><a href="#s4">S4 rotation</a><a href="#s5">S5 exit planes</a><a href="#matrix">Matrix</a><a href="#decisions">Questions</a></nav>
+<nav class="scroll"><a href="#map">Stage map</a><a href="#s0">S0 baseline</a><a href="#s1">S1 clean-up</a><a href="#s2">S2 config</a><a href="#s3">S3 forward model</a><a href="#s4">S4 convention + rotation</a><a href="#s5">S5 exit planes</a><a href="#matrix">Matrix</a><a href="#decisions">Decisions + open questions</a></nav>
 
 <section id="map">
 <h2>Numbers stay identical until stage 3</h2>
@@ -80,7 +80,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <rect x="6" y="18" width="438" height="190" rx="6" fill="color-mix(in srgb,var(--teal) 7%,transparent)" stroke="none"/>
 <rect x="458" y="18" width="536" height="190" rx="6" fill="color-mix(in srgb,var(--brick) 6%,transparent)" stroke="none"/>
 <text x="16" y="38" fill="var(--teal)" font-weight="600">No behaviour change: golden tests must pass bit-for-bit</text>
-<text x="468" y="38" fill="var(--brick)" font-weight="600">Behaviour change: behind switches, default = old, flip by benchmark</text>
+<text x="468" y="38" fill="var(--brick)" font-weight="600">Behaviour change: switches, default = old (convention: once, no switch)</text>
 <g stroke="currentColor" fill="var(--bg)" stroke-width="1.3">
 <rect x="20" y="80" width="120" height="74" rx="4"/><rect x="165" y="80" width="120" height="74" rx="4"/><rect x="310" y="80" width="120" height="74" rx="4"/>
 <rect x="475" y="80" width="140" height="74" rx="4"/><rect x="650" y="52" width="160" height="62" rx="4"/><rect x="650" y="132" width="160" height="62" rx="4"/><rect x="845" y="80" width="135" height="74" rx="4"/>
@@ -95,7 +95,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <text x="225" y="106" font-weight="600">S1 clean-up</text><text x="225" y="124" fill="var(--mute)">remove, archive</text><text x="225" y="140" fill="var(--mute)">new layout</text>
 <text x="370" y="106" font-weight="600">S2 config</text><text x="370" y="124" fill="var(--mute)">YAML + run_bo.py</text><text x="370" y="140" fill="var(--mute)">runner parity</text>
 <text x="545" y="106" font-weight="600">S3 forward model</text><text x="545" y="124" fill="var(--mute)">exp / sim / detector</text><text x="545" y="140" fill="var(--mute)">scan, blur, calib fixes</text>
-<text x="730" y="78" font-weight="600">S4 rotation</text><text x="730" y="96" fill="var(--mute)">upright sim → rotate DP</text>
+<text x="730" y="78" font-weight="600">S4 convention + θ</text><text x="730" y="96" fill="var(--mute)">quanpty frame, rotate DP</text>
 <text x="730" y="158" font-weight="600">S5 exit planes</text><text x="730" y="176" fill="var(--mute)">5a required · 5b opt-in</text>
 <text x="912" y="106" font-weight="600">S6 docs</text><text x="912" y="124" fill="var(--mute)">README, matrix</text><text x="912" y="140" fill="var(--mute)">final report</text>
 </g>
@@ -109,10 +109,10 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <section id="s0" class="stage">
 <h2>S0 · Freeze today's numbers before touching anything</h2>
 <ul class="t">
-<li><b>Test-driven, logical commits.</b> Every unit: failing test, see it fail, implement, see it pass, commit test and code together. Later-stage expectations are committed as <code>xfail(strict=True)</code>.</li>
+<li><b>Test-driven, logical commits.</b> Every unit: failing test, see it fail, implement, see it pass, then commit test and code together in one commit, so history stays green. Later-stage expectations are committed as <code>xfail(strict=True)</code>.</li>
 <li><b>Unit tests</b> (CPU, under 1 min): resampler intensity conservation and centring, BF-disk radius on synthetic disks (a hot-pixel case is marked <code>xfail</code>, to be fixed in S3), tile shapes and remainders, <code>SSE</code> shapes, and <code>solve()</code>'s ε clamp and pixel = ε·patch + δ identity.</li>
-<li><b>Golden set</b> (GPU, <code>slow</code> marker): <code>simulate_cbed</code> for code_A and code_B at three fixed (t, tilt), and the first three EICF proposals with a fixed seed. Stored as small <code>.npz</code> under <code>tests/golden/</code>.</li>
-<li><b>Baseline benchmark</b>: time and peak memory per simulation for every live config. Measured so far: Si-A 13 s, GaO 43 s (it scans the whole 48.6 Å supercell).</li>
+<li><b>Golden set</b> (GPU, <code>slow</code> marker): <code>simulate_cbed</code> for code_A and code_B at three fixed (t, tilt), and the first three EICF proposals with a fixed seed. Stored as small <code>.npz</code> under <code>tests/golden/</code>. These also anchor the S4 convention switch through an exact old→new mapping.</li>
+<li><b>Baseline benchmark</b>: time and peak memory per simulation for code_A, code_B and code_Bph. Measured so far: Si-A 13 s.</li>
 </ul>
 <p class="acc">Done when <code>pytest</code> is green (with the known xfails), the golden files are committed and the baseline table is reported.</p>
 </section>
@@ -131,6 +131,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <tr><td data-l="Files"><code>bott/bott/</code> shim, <code>todos.txt</code></td><td data-l="Reason">replaced by <code>pip install -e .</code>; superseded</td></tr>
 <tr><td data-l="Files">2 unreferenced data files</td><td data-l="Reason">confirm with the team first</td></tr>
 </tbody></table>
+<p>Deletions wait for sign-off from Dasol and Poompol. STO38, GaO, HfO₂ and the synthetic-STO runner all work today but are out of scope. They move to <code>archive/runners/</code> and their data to <code>data/legacy/</code>, with the last working commit (a270b95) recorded.</p>
 </div>
 <div>
 <h3>Target layout</h3>
@@ -138,7 +139,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 configs/       YAML (S2)
 scripts/
   run_bo.py    single entry point
-  runners/     old runner_file/ (until S2 parity)
+  runners/     the 3 Si runners (until S2 parity)
   slurm/       submit.sub + sweep.sh
   calibrate/   BF disk, rotation
   analysis/    convergence, landscapes
@@ -146,45 +147,49 @@ scripts/
 data/          + README (provenance)
 tests/  docs/reports/
 archive/       + README (inventory)
+  runners/     STO38, GaO, HfO₂, synthetic STO
 README.md CHANGELOG.md PLAN.md
 pyproject.toml environment.yml</code></pre>
 </div>
 </div>
 <h3>Notebooks leave the working tree</h3>
-<p>No notebooks outside <code>archive/</code>. Each one moves to <code>archive/notebooks/YYYY-MM-DD_topic.ipynb</code>, with outputs stripped (62 MB today). <code>archive/README.md</code> maps each new name to its old path, last author and date, purpose, last working environment and reason for archiving. The two analyses still in use become scripts: convergence plots (today's <code>plot.ipynb</code>, which hard-codes <code>n_init = 2</code> and so breaks on current runs) and loss landscapes.</p>
+<p>No notebooks outside <code>archive/</code>. Each one moves to <code>archive/notebooks/YYYY-MM-DD_topic.ipynb</code>, with outputs stripped in place (62 MB today; history keeps the originals). <code>archive/README.md</code> maps each new name to its old path, last author and date, purpose, last working environment and reason for archiving. The two analyses still in use become scripts: convergence plots (today's <code>plot.ipynb</code>, which hard-codes <code>n_init = 2</code> and so breaks on current runs) and loss landscapes.</p>
 <p class="acc">Done when the root holds only the listed files, golden tests pass unchanged, and no reference to a removed path survives in code, configs or docs.</p>
 </section>
 
 <section id="s2" class="stage">
 <h2>S2 · One YAML file describes a run from detector to acquisition function</h2>
-<p>A validated schema (dataclasses + <code>yaml.safe_load</code>), CLI overrides (<code>--set bo.algo=EI</code>), and the resolved config saved next to every result. Simulation post-processing acts on the raw position-averaged PACBED; the blur is in experimental pixels, after resampling.</p>
+<p>A validated schema (dataclasses + <code>yaml.safe_load</code>), CLI overrides (<code>--set bo.algo=EI</code>), and the resolved config saved next to every result. Simulation post-processing acts on the raw position-averaged PACBED; the blur is in experimental pixels, after resampling. Every path is written in the YAML: absolute, or relative to the config file's own directory, with <code>~</code> expanded. There are no environment variables. The resolved config records absolute paths and file hashes.</p>
 <pre><code>name: si_A
-experiment:   {pattern: …tif, vacuum_ref: …tif,
+experiment:   {pattern: ../data/si/…tif, vacuum_ref: ../data/si/…tif,  # absolute, or relative to this file
                preprocess: {dead_pixels: none, background: none,
-                            flip: none, center: auto, crop: null}}   # flip → simulator handedness
+                            flip: none, center: auto, crop: null}}   # flip → rows = ky, cols = kx
 calibration:  {convergence_angle_mrad: 30.0,
                sampling: {method: bf_disk, threshold: 0.5, robust: false},
-               inplane_rotation_deg: 0.0}                            # θ0 when θ is not optimised
-specimen:     {cif: …Si_110_77A.cif, extent_A: [77.3, 77.3], frozen_phonons: {enabled: false, …}}
+               inplane_rotation_deg: 0.0}                            # θ0; θ &gt; 0 = CCW as displayed
+specimen:     {cif: ../data/si/…Si_110.cif, extent_A: [77.3, 77.3],
+               rotation_symmetry_order: auto,                       # auto from CIF, or an integer
+               frozen_phonons: {enabled: false, …}}
 simulation:   {energy_eV: 300000, semiangle_mrad: 30.0, lateral_sampling_A: 0.115,
                slice_thickness_A: 3.8, max_angle_mrad: 40.1,
                scan: {mode: window, start_A: [35,35], end_A: [40,40], step_A: 0.3},
                thickness: {mode: single}, device: gpu}
 postprocess:  {resample: {method: area, oversample: 8}, crop: null,  # on the raw position-averaged PACBED
-               detector_blur_px: 1.0, intensity: {mode: vacuum_calibrated, scale: 1000}}
+               detector_blur: none,                 # none | {sigma_px: 0.75} | auto (fit to vacuum)
+               intensity: {mode: vacuum_calibrated, scale: 1000}}
 bo:           {params: {thickness_A: [10,500],
-                        tilt_y_mrad: [-10,10],          # detector frame, +row
-                        tilt_x_mrad: [-10,10],          # detector frame, +col
-                        inplane_rotation_deg: null},    # or [lo, hi] to optimise θ
+                        tilt_y_mrad: [-10,10],          # PtyRAD object tilt; + moves contrast to +row
+                        tilt_x_mrad: [-10,10],          # PtyRAD object tilt; + moves contrast to +col
+                        inplane_rotation_deg: null},    # default fixed at θ0; [lo, hi] to optimise
                algo: EICF, n_init: 7, max_iter: 50, reduction: {type: square, num_tiles: 3},
                tile_scale: auto, loss: {type: SSE, dp_pow: 1}, eicf: {eps_base: 10, eps_c: 1.5}}
-output:       {dir: ~/scratch/bott-runs, cache: true}</code></pre>
+output:       {dir: /home/&lt;user&gt;/scratch/bott-runs, cache: true}</code></pre>
 <ul class="t">
-<li>Configs: <code>si_A</code>, <code>si_B</code>, <code>si_B_phonon</code>, <code>sto38</code>, <code>gao</code>, <code>hfo</code>, <code>synthetic_sto</code> and a shared <code>_base.yaml</code>. The old "zoom the GT to the sim shape" path survives as a flagged legacy option.</li>
+<li>Configs: <code>si_A</code>, <code>si_B</code>, <code>si_B_phonon</code> (these set <code>detector_blur: {sigma_px: 1.0}</code> to match the runners), <code>synthetic_si_quanpty</code>, and a shared <code>_base.yaml</code>. The synthetic GT comes from <code>scripts/synthetic/make_quanpty_pacbed.py</code>, with its truth parameters in a sidecar <code>.json</code>. The old "zoom the GT to the sim shape" path served only the archived runners, so it is not ported.</li>
 <li>Results go to <code>&lt;dir&gt;/&lt;name&gt;/&lt;config_hash&gt;/&lt;algo&gt;/trial_n.pt</code>. The simulation cache key stops rounding parameters to integers.</li>
 <li>A generic SLURM <code>submit.sub</code> and <code>sweep.sh</code> replace the eight per-experiment scripts.</li>
 </ul>
-<p class="acc">Done when each config reproduces its old runner's golden patterns and first BO proposals bit-for-bit. Only then is <code>scripts/runners/</code> deleted.</p>
+<p class="acc">Done when each Si config reproduces its old runner's golden patterns and first BO proposals bit-for-bit. Only then is <code>scripts/runners/</code> deleted.</p>
 </section>
 
 <section id="s3" class="stage">
@@ -195,13 +200,16 @@ output:       {dir: ~/scratch/bott-runs, cache: true}</code></pre>
 <tr><td data-l="Fix">Robust BF-disk calibration</td><td data-l="Switch"><code>sampling.robust: true</code></td><td data-l="Test / benchmark">hot-pixel test passes; A/B still 0.999 mrad/px</td><td data-l="Kind"><span class="pill same">same on clean data</span></td></tr>
 <tr><td data-l="Fix">Blur moves into the detector model</td><td data-l="Switch">always</td><td data-l="Test / benchmark">exp-path golden unchanged; synthetic GT becomes a zero-loss point</td><td data-l="Kind"><span class="pill chg">synthetic only</span></td></tr>
 <tr><td data-l="Fix">Tile scale from actual pixel counts</td><td data-l="Switch"><code>tile_scale: auto</code></td><td data-l="Test / benchmark">80/3 gives 26, 26, 28 px tiles</td><td data-l="Kind"><span class="pill chg">small</span></td></tr>
-<tr><td data-l="Fix"><code>evaluate_true</code> default-params trap; falsy <code>detector_angle</code>; <code>'mps'</code> device</td><td data-l="Switch">n/a</td><td data-l="Test / benchmark">unit tests</td><td data-l="Kind"><span class="pill same">bug fix</span></td></tr>
+<tr><td data-l="Fix">Blur <code>auto</code>: fit σ by least squares between the vacuum reference and the simulated vacuum disk passed through the same detector model</td><td data-l="Switch"><code>detector_blur: auto</code></td><td data-l="Test / benchmark">recovers a known σ ∈ {0.5, 1, 1.5} px within 0.05; Si-A gives about 0.75 px</td><td data-l="Kind"><span class="pill opt">opt-in</span></td></tr>
+<tr><td data-l="Fix">Periodic Si [110] cell (today's CIF has a 2.20 Å seam in x and 3 % low density), regenerated from bulk Si with ASE</td><td data-l="Switch"><code>specimen.cif</code></td><td data-l="Test / benchmark">periodic, bulk density, detected as 2-fold; best (t, τ) old vs new cell</td><td data-l="Kind"><span class="pill chg">changes results</span></td></tr>
+<tr><td data-l="Fix"><code>evaluate_true</code> default-params trap; falsy <code>detector_angle</code>; <code>'mps'</code> device; the unused <code>ndimage.zoom</code> GT path removed</td><td data-l="Switch">n/a</td><td data-l="Test / benchmark">unit tests; grep finds no caller</td><td data-l="Kind"><span class="pill same">bug fix</span></td></tr>
 </tbody></table></div>
 <p class="acc">Benchmark: on Si-A/B, old vs commensurate scan. Report time per simulation and how far the best (t, tilt) moves over three trials; that decides the default.</p>
 </section>
 
 <section id="s4" class="stage">
-<h2>S4 · Tilts in the detector frame, crystal simulated upright, pattern rotated by θ</h2>
+<h2>S4 · quanpty's convention, tilts in the detector frame, crystal simulated upright, pattern rotated by θ</h2>
+<p>BOTT adopts the diffraction and tilt convention of quanpty, which follows PtyRAD, once and for all. It is written up in <code>docs/conventions.md</code> in this stage's first commit and pinned by tests, with no switch back to abTEM's convention. A BOTT tilt can then be fed to PtyRAD as its tilt correction without conversion.</p>
 <p>You give (t, θ, tilt_y, tilt_x), with tilt_y along increasing row index and tilt_x along increasing column index of the preprocessed experimental pattern. The forward model rotates the tilt vector into the upright-crystal frame, simulates upright (the cheap case), then turns the position-averaged pattern by θ. The result is the pattern of a crystal rotated in-plane by θ and tilted by the given detector-frame tilts. θ can be fixed from calibration or optimised within a range you set to remove symmetry degeneracy.</p>
 <div class="two">
 <figure class="diagram">
@@ -235,13 +243,15 @@ output:       {dir: ~/scratch/bott-runs, cache: true}</code></pre>
 <text x="278" y="232" text-anchor="middle" fill="var(--brick)">tilt into crystal frame: τ_C = R(−θ)·τ_D</text>
 </g>
 </svg>
-<figcaption>Figure 2. θ is drawn counter-clockwise on screen (proposed sign, Q1). The crystal (teal) is simulated upright in C with tilt τ_C. Rotating the resulting pattern by +θ gives the detector-frame pattern of the rotated crystal at the given tilt τ_D.</figcaption>
+<figcaption>Figure 2. θ is drawn counter-clockwise on screen, the decided sign (Q1). The crystal (teal) is simulated upright in C with tilt τ_C. Rotating the resulting pattern by +θ gives the detector-frame pattern of the rotated crystal at the given tilt τ_D.</figcaption>
 </figure>
 <div>
 <div class="box">
-<p><b>Conventions, each pinned by a test</b></p>
-<p>abTEM returns <code>(…, kx, ky)</code>: its <code>tilt_x</code> acts on rows (verified 2026-12-08). The wrapper transposes to <code>(ky, kx)</code>, as <code>SimuAbTEM</code> on <code>refactor_CHL</code> does, so that CIF x and tilt_x run along columns. Today's runners don't transpose, so <b>old results read as tilt_x/tilt_y swapped</b>, and the pre-rotated Si files would need <code>flip: transpose</code> to keep their old alignment (Q2).</p>
-<p>Proposed sign: θ &gt; 0 is counter-clockwise as displayed with <code>imshow(origin='upper')</code>. A feature at +col turned by +90° lands at −row (Q1).</p>
+<p><b>The convention (quanpty / PtyRAD), each part pinned by a test</b></p>
+<p><b>Arrays</b> are <code>(…, ky, kx)</code>, shown with <code>imshow(origin='upper')</code>. abTEM returns <code>(…, kx, ky)</code>, so the wrapper transposes first, as quanpty's abTEM path does.</p>
+<p><b>Tilt</b> <code>(tilt_y, tilt_x)</code> is PtyRAD's object (crystal) tilt. It reaches abTEM as the beam tilt <code>(−tilt_x, −tilt_y)</code>, i.e. axis swap plus sign flip, as in quanpty's <code>_ptyrad_tilt_to_abtem</code>. Measured on Si [110] (200 Å, 300 kV): +3 mrad of tilt_y moves the PACBED contrast by +2.8 mrad along +row, and +3 mrad of tilt_x by +2.8 mrad along +col, to within the 0.25 mrad pixel.</p>
+<p><b>θ &gt; 0</b> turns the crystal counter-clockwise in the displayed frame. In (row, col) components that is the standard R(θ) = [[cos, −sin], [sin, cos]], the same sense as <code>scipy.ndimage.rotate</code> (both checked).</p>
+<p><b>Old results</b> map exactly: an old (t, tx, ty) on image E equals the new (t, tilt_y = −ty, tilt_x = −tx) on Eᵀ (<code>flip: transpose</code>). Which flip is physically right for the Si data is Q2.</p>
 <p>Rotation is area-preserving, so intensity conservation carries over. The corner radius of the field of view doesn't depend on θ: coverage needs a max angle of at least the half-diagonal (A: 56.5 mrad) and at most λ/(3Δx) (A at 0.115 Å: 57.0 mrad).</p>
 </div>
 </div>
@@ -249,18 +259,20 @@ output:       {dir: ~/scratch/bott-runs, cache: true}</code></pre>
 <h3>θ as an optional BO parameter</h3>
 <ul class="t">
 <li><code>bo.params.inplane_rotation_deg: null</code> fixes θ at the calibrated θ0. <code>[lo, hi]</code> makes it a 4th BO dimension.</li>
-<li>The range removes symmetry degeneracy: with an n-fold axis along the beam, θ and θ + 360°/n give identical patterns at the same detector tilt, so the span should be at most 360°/n (Si [110]: 180°). Projection can add near-symmetries, so a narrow range around θ0 is safer. The loader warns when the span exceeds 360°/n (Q4).</li>
+<li>The range removes symmetry degeneracy: with an n-fold axis along the beam, θ and θ + 360°/n give identical patterns at the same detector tilt, so the span should be at most 360°/n (Si [110]: 180°). Projection can add near-symmetries, so a narrow range around θ0 is safer.</li>
+<li>n is auto-detected from the CIF by default (spglib: the highest-order proper rotation about the beam axis) and can be set explicitly as an integer. The loader warns when the span exceeds 360°/n. A cell that spglib reads as P1, like today's seamed Si CIF, falls back to n = 1 with a warning.</li>
 <li>Each new θ changes τ_C, so it needs a new simulation. EICF tiles stay in the detector frame and are unaffected.</li>
 </ul>
 <h3>Tests that drive the implementation</h3>
 <ul class="t">
-<li><b>Wrapper transpose:</b> a tilt along abTEM x shows up along columns.</li>
+<li><b>Convention:</b> the tilt-conversion unit test copied from quanpty; +tilt_y moves contrast to +row and +tilt_x to +col; parity with quanpty's abTEM path (skipped if quanpty is absent); the old→new golden mapping.</li>
+<li><b>Symmetry detection:</b> periodic Si [110] gives 2, SrTiO₃ [001] gives 4, a P1 cell gives 1 with a warning, and an explicit integer wins.</li>
 <li><b>Pattern rotation:</b> a Gaussian at +col turned by +90° lands at −row. The single interpolation equals rotate → crop → resample done literally, and intensity is conserved.</li>
 <li><b>Tilt frame:</b> for θ ∈ {0°, 30°, −8°}, τ_D along +col must give a detector-frame asymmetry along ±col with the same sign every time; likewise for +row.</li>
 <li><b>End-to-end equivalence:</b> rotating the atoms by θ in abTEM with tilt τ_D must match upright-simulate(R(−θ)τ_D) followed by rotate-pattern(θ), within interpolation error. This is the test that validates the whole convention.</li>
-<li><b>Recovery:</b> on synthetic GT at a known (t, θ, τ_D), BO with θ optimised recovers θ.</li>
+<li><b>Recovery:</b> on quanpty-simulated GT at a known (t, θ, τ_D), BO with θ optimised recovers θ. quanpty has no in-plane rotation, so θ ≠ 0 truths rotate the atoms before simulating, independently of BOTT's upright-plus-rotate path.</li>
 </ul>
-<p>Then the Si data path starts from the raw 128² files (centre, crop and flip only). θ0 comes from a registration script. Compare old (offline-rotated files) against new (raw + θ, fixed and optimised): best (t, θ, τ), loss, and the re-fitted blur.</p>
+<p>Then the Si data path starts from the raw 128² files (centre, crop and flip only). θ0 comes from a registration script. Compare old (offline-rotated files) against new (raw + θ, fixed and optimised): best (t, θ, τ), loss, and the <code>auto</code> blur σ.</p>
 </section>
 
 <section id="s5" class="stage">
@@ -284,40 +296,47 @@ output:       {dir: ~/scratch/bott-runs, cache: true}</code></pre>
 </ul>
 </div>
 </div>
-<p class="acc">Benchmark 5b against 5a on synthetic GT and Si A/B, five or more trials each: simulations needed to reach |Δt| &lt; 2 Å and |Δτ| &lt; 0.5 mrad, wall time split into simulation, GP and acquisition, and final loss. The default stays 5a unless 5b wins clearly.</p>
+<p class="acc">Benchmark 5b against 5a on quanpty-simulated GT and Si A/B, five or more trials each: simulations needed to reach |Δt| &lt; 2 Å and |Δτ| &lt; 0.5 mrad, wall time split into simulation, GP and acquisition, and final loss. The default stays 5a unless 5b wins clearly.</p>
 </section>
 
 <section id="matrix">
 <h2>Compatibility matrix (planned; every cell is untested until its stage reports)</h2>
+<p>Columns cover the refactor's scope: Si experimental data and quanpty-simulated ground truth. Archived materials are not tested, and the legacy zoom path is removed in S3.</p>
 <div class="scroll"><table>
-<thead><tr><th>Feature</th><th>Static pot.</th><th>Phonons</th><th>EI/KG/TS</th><th>EICF</th><th>Exp GT</th><th>Synthetic GT</th><th>Domain tiles</th><th>Legacy zoom path</th></tr></thead>
+<thead><tr><th>Feature</th><th>Static pot.</th><th>Phonons</th><th>EI/KG/TS</th><th>EICF</th><th>Si exp GT</th><th>quanpty GT</th><th>Domain tiles</th></tr></thead>
 <tbody>
-<tr><td>Config layer (S2)</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="e">deprecated</td></tr>
-<tr><td>Commensurate scan (S3)</td><td class="y">yes</td><td class="y">yes</td><td>n/a</td><td>n/a</td><td class="y">yes</td><td class="y">yes</td><td>n/a</td><td class="y">yes</td></tr>
-<tr><td>Blur in detector (S3)</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="e">GT now blurred</td><td class="y">yes</td><td class="y">yes</td></tr>
-<tr><td>Rotation, fixed θ (S4)</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="e">GT through same model</td><td class="e">detector-frame tiles</td><td class="n">unsupported</td></tr>
-<tr><td>θ as BO param (S4)</td><td class="y">yes</td><td class="y">yes</td><td class="y">4-D</td><td class="y">4-D</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="n">unsupported</td></tr>
-<tr><td>Exit planes 5a (S5)</td><td class="y">yes</td><td class="e">verify per-plane averaging</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
-<tr><td>All-thickness BO 5b (S5)</td><td class="y">yes</td><td class="e">expected</td><td class="y">B1, B2</td><td class="e">needs t*(τ) / per-plane tiles</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="n">unsupported</td></tr>
+<tr><td>Config layer (S2)</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">parity</td><td class="y">new</td><td class="y">parity</td></tr>
+<tr><td>Commensurate scan (S3)</td><td class="y">yes</td><td class="y">yes</td><td>n/a</td><td>n/a</td><td class="y">yes</td><td class="y">yes</td><td>n/a</td></tr>
+<tr><td>Blur none / px / auto (S3)</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="e">auto needs vacuum ref</td><td class="e">px only, unless a vacuum ref is simulated</td><td class="y">yes</td></tr>
+<tr><td>quanpty convention (S4)</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="e">old results via exact mapping</td><td class="y">same by construction</td><td class="y">yes</td></tr>
+<tr><td>Rotation, fixed θ (S4)</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="e">detector-frame tiles</td></tr>
+<tr><td>θ as BO param (S4)</td><td class="y">yes</td><td class="y">yes</td><td class="y">4-D</td><td class="y">4-D</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>Exit planes 5a (S5)</td><td class="y">yes</td><td class="e">verify per-plane averaging</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>All-thickness BO 5b (S5)</td><td class="y">yes</td><td class="e">expected</td><td class="y">B1, B2</td><td class="e">needs t*(τ) / per-plane tiles</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
 </tbody></table></div>
 </section>
 
 <section id="decisions">
-<h2>Open questions for your decision</h2>
+<h2>Decisions taken on 2026-12-08, and three questions still open</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Topic</th><th>Decision</th></tr></thead><tbody>
+<tr><td data-l="#">Q1</td><td data-l="Topic">θ sign</td><td data-l="Decision">θ &gt; 0 = crystal turned counter-clockwise in the final, displayed frame</td></tr>
+<tr><td data-l="#">new</td><td data-l="Topic">Diffraction / tilt convention</td><td data-l="Decision">quanpty's (PtyRAD): <code>(ky, kx)</code> arrays, object tilt → abTEM beam tilt <code>(−tilt_x, −tilt_y)</code>. Adopted once, documented, no legacy switch</td></tr>
+<tr><td data-l="#">Q3</td><td data-l="Topic">Interpolation</td><td data-l="Decision">one combined area-weighted rotate → crop → resample</td></tr>
+<tr><td data-l="#">Q4</td><td data-l="Topic">θ symmetry order</td><td data-l="Decision">auto-detected from the CIF, explicit integer allowed</td></tr>
+<tr><td data-l="#">Q5</td><td data-l="Topic">θ default</td><td data-l="Decision">fixed from calibration; optimisation opt-in</td></tr>
+<tr><td data-l="#">Q6</td><td data-l="Topic">Commits</td><td data-l="Decision">test and implementation in one commit</td></tr>
+<tr><td data-l="#">Q7</td><td data-l="Topic">Stage order</td><td data-l="Decision">S4 before S5</td></tr>
+<tr><td data-l="#">Q8</td><td data-l="Topic">Scope</td><td data-l="Decision">Si and quanpty-simulated test data only; other runners archived</td></tr>
+<tr><td data-l="#">Q10</td><td data-l="Topic">Blur</td><td data-l="Decision"><code>none</code> (default) | <code>{sigma_px: …}</code> | <code>auto</code></td></tr>
+<tr><td data-l="#">Q11</td><td data-l="Topic">Deletions</td><td data-l="Decision">sign-off from Dasol and Poompol first</td></tr>
+<tr><td data-l="#">Q12</td><td data-l="Topic">Archive</td><td data-l="Decision">strip notebook outputs in place</td></tr>
+<tr><td data-l="#">Q13</td><td data-l="Topic">Paths</td><td data-l="Decision">no env vars; every path in the YAML, absolute or relative to the config file</td></tr>
+</tbody></table></div>
+<h3>Still open</h3>
 <ol class="dec">
-<li><b>θ sign:</b> positive = counter-clockwise as displayed with <code>imshow(origin='upper')</code> (same as <code>scipy.ndimage.rotate</code>)?</li>
-<li><b>Handedness of the Si data:</b> pick the experimental <code>flip</code> empirically (best loss over none vs transpose, with θ optimised), start from the raw 128² files, and retire the offline-rotated A/B files?</li>
-<li><b>One combined interpolation</b> for rotate → crop → resample (tested equal to the literal sequence), rather than three successive ones?</li>
-<li><b>Symmetry range for θ:</b> a user-declared rotation order with a warning, or auto-detect the beam-axis rotation order from the CIF?</li>
-<li><b>θ default:</b> fixed from calibration, with optimisation opt-in?</li>
-<li><b>Commit granularity:</b> test and implementation in one commit (green history), or a separate red-test commit first?</li>
-<li><b>Stage order:</b> rotation (S4) before exit planes (S5)?</li>
-<li><b>Legacy experiments:</b> which carry forward to configs (STO38, GaO, HFO, simulated)? Do raw files exist for GaO and HFO?</li>
-<li><b>Scan default:</b> switch to whole-unit-cell scans if the S3 benchmark moves the best tilt by more than 0.5 mrad?</li>
-<li><b>Blur default:</b> re-fit σ from the raw-data vacuum after S4 and adopt it?</li>
-<li><b>Deletions:</b> go ahead with the verified broken and redundant files, or get Dasol and Poompol to sign off first?</li>
-<li><b>Archive:</b> strip notebook outputs in place?</li>
-<li><b>Data paths:</b> relative to the repo, plus a <code>BOTT_DATA</code> env var?</li>
+<li value="2"><b>Handedness of the Si data:</b> under the adopted convention the old A/B alignment corresponds to <code>flip: transpose</code>. Choose the flip for the raw 128² files empirically (best loss over none vs transpose, with θ optimised), and retire the offline-rotated A/B files? Recommended: yes.</li>
+<li value="9"><b>Scan default:</b> switch to whole-unit-cell scans if the S3 benchmark moves the best tilt by more than 0.5 mrad, or by a threshold you choose? It costs about 5× more probe positions.</li>
+<li value="14"><b>quanpty-simulated test data:</b> no such Si files exist yet, here or in quanpty's <code>data/</code>. The plan generates them with <code>scripts/synthetic/make_quanpty_pacbed.py</code>. If you meant an existing dataset, give its path.</li>
 </ol>
 </section>
 
