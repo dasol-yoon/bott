@@ -39,13 +39,18 @@ def main():
     ap.add_argument("--algo", default="TS")
     ap.add_argument("--max-iter", type=int, default=100)
     ap.add_argument("--n-init", type=int, default=12)
-    ap.add_argument("--trial", type=int, default=1, help="trial index in the job list (results sit side by side per trial)")
+    ap.add_argument("--trial", type=int, default=0, help="trial index in the job list (results sit side by side per trial)")
     ap.add_argument("--thickness", type=float, nargs=2, default=[20.0, 600.0])
     ap.add_argument("--every", type=int, default=2,
                     help="keep every n-th exit plane: 2 halves GPU memory and time at 600 A (fits a 20 GB MIG slice) "
                          "and left the Si 1758 optimum and its loss unchanged")
-    ap.add_argument("--tilt", type=float, default=17.0,
-                    help="tilt bound (mrad); abTEM tilts the Fresnel propagator, valid to about 1 degree (17.5 mrad)")
+    ap.add_argument("--tilt", type=float, default=30.0,
+                    help="outer tilt bound (mrad); with --tilt-init auto only data sets with Laue arcs search beyond "
+                         "--tilt-fallback (abTEM tilts the Fresnel propagator, recommended to about 1 degree)")
+    ap.add_argument("--tilt-init", default="auto", help="bo.tilt_init: none | laue | symmetry | auto")
+    ap.add_argument("--tilt-halfwidth", type=float, default=6.0, help="bo.tilt_init_halfwidth_mrad")
+    ap.add_argument("--tilt-fallback", type=float, default=17.0, help="bo.tilt_init_fallback_mrad (auto, no arcs)")
+    ap.add_argument("--engine", default="cupy", help="simulation.engine")
     ap.add_argument("--theta", type=float, nargs=2, default=[84.0, 104.0])
     ap.add_argument("--list-from", help="read file names from this text file instead of listing --data-dir")
     a = ap.parse_args()
@@ -71,10 +76,12 @@ def main():
             "experiment": {"pattern": {"path": f"{a.data_dir}/{n}"},
                            "vacuum": {"path": f"{a.data_dir}/{near[1]}"},
                            "dose": {"time": hhmm(t), "references": refs}},
-            "simulation": {"thickness": {"max_A": float(a.thickness[1]), "every_n_slices": a.every}},
+            "simulation": {"engine": a.engine, "thickness": {"max_A": float(a.thickness[1]), "every_n_slices": a.every}},
             "bo": {"algo": a.algo, "thickness_mode": "profile", "max_iter": a.max_iter, "n_init": a.n_init,
                    "params": {"thickness_A": list(a.thickness), "tilt_y_mrad": [-a.tilt, a.tilt],
-                              "tilt_x_mrad": [-a.tilt, a.tilt], "inplane_rotation_deg": list(a.theta)}},
+                              "tilt_x_mrad": [-a.tilt, a.tilt], "inplane_rotation_deg": list(a.theta)},
+                   "tilt_init": a.tilt_init, "tilt_init_halfwidth_mrad": a.tilt_halfwidth,
+                   "tilt_init_fallback_mrad": a.tilt_fallback},
             "output": {"dir": a.results, "save_patterns": True},
         }
         f = out / f"{t}.yaml"

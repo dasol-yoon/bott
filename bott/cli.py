@@ -45,6 +45,10 @@ def main(argv=None):
     print(f"simulation: gpts {s.gpts()}, max angle {pr.fm.max_angle:.1f} mrad, dz {s.dz:.4f} A, "
           f"t_max {s.t_max} A, blur {pr.fm.det.sigma:.3f} px")
     print(f"BO params {pr.names} bounds {pr.bounds}; theta0 {pr.theta0} deg, theta period {pr.theta_period} deg")
+    if pr.tilt_init is not None:
+        ti = pr.tilt_init
+        print(f"tilt init ({ti['method']}): ({ti['tilt_y_mrad']:+.2f}, {ti['tilt_x_mrad']:+.2f}) mrad, z = {ti['z']:.1f}, "
+              f"{'arcs found, used' if ti['used'] else 'no arcs, not used'}")
     if a.command == "check":
         print(f"results would go to {run_dir(cfg)}")
         return 0
