@@ -1,14 +1,15 @@
-"""PtyRAD round trip of BOTT's own 4D simulation: one column per fixed object tilt.
+"""PtyRAD reconstructions with the object tilt held fixed: one column per run.
 
-    python scripts/analysis/plot_ptyrad_check.py RUN_ROOT --summary ptyrad_check_bott4d.json --out fig.png
+    python scripts/analysis/plot_ptyrad_check.py --run DIR LABEL [--run DIR LABEL ...] --out fig.png [--title T] [--json out.json]
 
-RUN_ROOT holds one PtyRAD output folder per fixed tilt (truth, t0, neg, swap), each with model_iter*.hdf5.
-Top row: depth-summed object phase, with the direction recovered for the Si 004 reflection.
-Bottom row: lateral displacement of each slice against depth. A reconstruction that already holds the correct tilt has
-no residual lean, so its lines are flat.
+Each DIR is (or contains) one PtyRAD output folder with model_iter*.hdf5 and *_ptyrad_log.txt.
+Top row: depth-summed object phase, titled with the final loss_single from the log and the in-plane rotation recovered
+from the Si 004 reflection. Bottom row: lateral displacement of each slice against depth. A reconstruction that already
+holds the right tilt has no residual lean, so its lines are flat.
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -19,32 +20,34 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "calibrate"))
 from _style import SERIES, TEXT2, plt, setup  # noqa: E402
 from mep_reference import analyse  # noqa: E402
 
-RUNS = [("truth", "BOTT input tilt", "bott_input (1.2,-2.1)"), ("t0", "zero tilt", "zero"),
-        ("neg", "negated tilt", "negated (-1.2,2.1)"), ("swap", "axes swapped", "swapped (-2.1,1.2)")]
 
-
-def last_model(d):
-    return sorted(Path(d).rglob("model_iter*.hdf5"))[-1]
+def final_loss(d):
+    logs = sorted(Path(d).rglob("*ptyrad_log.txt"))
+    hits = re.findall(r"Iter: (\d+),.*?loss_single: ([0-9.]+)", logs[-1].read_text()) if logs else []
+    return (int(hits[-1][0]), float(hits[-1][1])) if hits else (None, None)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("root")
-    ap.add_argument("--summary", required=True)
+    ap.add_argument("--run", nargs=2, action="append", required=True, metavar=("DIR", "LABEL"))
     ap.add_argument("--out", required=True)
+    ap.add_argument("--title", default="PtyRAD with the object tilt held fixed per column")
+    ap.add_argument("--json")
     a = ap.parse_args()
     setup()
-    summ = json.loads(Path(a.summary).read_text())
-    fig, axs = plt.subplots(2, len(RUNS), figsize=(3.4 * len(RUNS), 6.6), constrained_layout=True)
-    lim = 0
-    for j, (sub, label, key) in enumerate(RUNS):
-        m = last_model(Path(a.root) / sub)
+    n = len(a.run)
+    fig, axs = plt.subplots(2, n, figsize=(3.4 * n, 6.6), constrained_layout=True, squeeze=False)
+    lim, summary = 0.0, {}
+    for j, (d, label) in enumerate(a.run):
+        m = sorted(Path(d).rglob("model_iter*.hdf5"))[-1]
         res, ex = analyse(m)
-        loss = summ["fixed_tilt_final_loss_single"][key]
+        it, loss = final_loss(d)
+        summary[label] = {"model": str(m), "iter": it, "loss_single": loss,
+                          **{k: res[k] for k in ("tilt_y_mrad", "tilt_x_mrad", "inplane_rotation_deg", "thickness_fwhm_A")}}
         ax = axs[0, j]
         ax.imshow(ex["zsum"], cmap="gray")
         ax.set_xticks([]); ax.set_yticks([])
-        ax.set_title(f"{label}\nloss {loss:.4f}   θ from 004: {res['inplane_rotation_deg']:.1f}°", fontsize=9)
+        ax.set_title(f"{label}\nloss {loss:.4f} (iter {it})   θ from 004: {res['inplane_rotation_deg']:.1f}°", fontsize=9)
         g = ex["good"]
         z = ex["z"][g]
         dy, dx = ex["disp"][g, 0] * res["dx_A"], ex["disp"][g, 1] * res["dx_A"]
@@ -58,11 +61,14 @@ def main():
         if j == 0:
             ax.set_ylabel("slice displacement (Å)")
             ax.legend(fontsize=8, frameon=False)
+        print(f"{label:28s} loss {loss}  lean ({res['tilt_y_mrad']:+.3f}, {res['tilt_x_mrad']:+.3f})  "
+              f"theta {res['inplane_rotation_deg']:.2f}  FWHM {res['thickness_fwhm_A']:.0f} A")
     for ax in axs[1]:
         ax.set_ylim(-1.1 * lim, 1.1 * lim)
-    fig.suptitle("PtyRAD v1 on BOTT's 4D simulation (Si [110], θ 35°, tilt (+1.2, −2.1) mrad, 202 Å): "
-                 "object tilt held fixed per column", fontsize=10)
+    fig.suptitle(a.title, fontsize=10)
     fig.savefig(a.out, dpi=130)
+    if a.json:
+        Path(a.json).write_text(json.dumps(summary, indent=1))
     print("->", a.out)
 
 
