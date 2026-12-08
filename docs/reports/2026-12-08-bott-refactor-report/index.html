@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOTT refactor report</title>
+<meta name="claude:search" content="Report on the refactor of BOTT, a Bayesian-optimisation code that estimates crystal thickness, tilt and in-plane rotation from position-averaged convergent-beam electron diffraction (PACBED). Covers the new package layout, a single documented diffraction and tilt convention shared with PtyRAD, demonstrations on simulated and experimental Si [110] data, loss-landscape heat maps, PtyRAD cross-checks, benchmarks, a compatibility matrix and the judgement calls made.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* Companion to the refactor plan (same type and colour): results first, then evidence, then the record.
+   COLOUR white ground, ink #14161a, deep teal #0b5d63 for structure, brick #b5361d for open problems
+   TYPE Libre Caslon Text for headings, Inter for text, JetBrains Mono for code */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6eaeb);--mute:light-dark(#555b61,#9aa5a8);--rule:light-dark(#d9dcdf,#2a3538);--teal:light-dark(#0b5d63,#5cc0c6);--brick:light-dark(#b5361d,#ff8a70);--panel:light-dark(#f4f6f6,#132024);--ok:light-dark(#2d6a2d,#8fd18f);--warn:light-dark(#9a6200,#f0b95a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.58 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:40px 0 18px;border-bottom:1px solid var(--rule)}
+h1{font:700 clamp(30px,4.4vw,44px)/1.08 "Libre Caslon Text",Georgia,serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font:700 27px/1.15 "Libre Caslon Text",Georgia,serif;letter-spacing:-.01em;margin:48px 0 10px;text-wrap:balance}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:26px 0 6px}
+p{margin:0 0 12px;max-width:76ch}
+.lede{font-size:18px;max-width:80ch}
+.meta{color:var(--mute);font-size:14px;margin-top:10px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px;white-space:nowrap;background:var(--bg)}
+nav a{color:var(--teal);text-decoration:none;flex:none}
+nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+code{font:13.5px/1.4 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere;background:var(--panel);padding:1px 4px;border-radius:3px}
+pre{overflow-x:auto;background:var(--panel);padding:12px 14px;border-radius:4px;font:13px/1.5 "JetBrains Mono",monospace;margin:8px 0 14px}
+pre code{background:none;padding:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:6px 0 16px}
+th{text-align:left;font-weight:600;border-bottom:1.5px solid var(--ink);padding:7px 8px;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:7px 8px;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.y{color:var(--ok);font-weight:600}
+.n{color:var(--brick);font-weight:600}
+.e{color:var(--warn);font-weight:600}
+figure{margin:18px 0 24px}
+figure img{width:100%;height:auto;display:block;background:#fff;border-radius:4px}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px;max-width:90ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:22px 0 8px}
+.kpi{background:var(--panel);border-radius:4px;padding:14px 16px}
+.kpi .k{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font:700 22px/1.2 "Libre Caslon Text",Georgia,serif;margin:4px 0}
+.kpi .s{font-size:13.5px;color:var(--mute)}
+.box{background:var(--panel);border-radius:4px;padding:14px 16px;margin:12px 0 18px}
+.box p:last-child{margin-bottom:0}
+ul.t,ol.t{padding-left:20px;margin:6px 0 12px}
+ul.t li,ol.t li{margin-bottom:7px;max-width:84ch}
+.acc{font-size:14.5px;border-left:3px solid var(--teal);padding:4px 0 4px 12px;margin:8px 0 16px;max-width:84ch}
+.open{border-left-color:var(--brick)}
+footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>BOTT refactor: one convention, one pipeline, tested against simulation, PtyRAD and the Si 1758 data</h1>
+<p class="lede">BOTT is now a package with one YAML-driven entry point (<code>bott-run</code>). It takes a PACBED pattern, a CIF file and a config, and returns thickness, tilt and in-plane rotation (θ) in the same diffraction and tilt convention as quanpty and PtyRAD. One simulation per Bayesian-optimisation step gives the loss at every thickness up to 400 Å, and θ can be a BO parameter. On a quanpty-simulated target it recovers thickness and θ, and lands on the tilt to within a few tenths of a mrad. On the Si 1758 experiment it gives 219 Å, tilt (+2.3, +4.8) mrad and θ 94.0°, repeated by independent runs. The main remaining question is the tilt_y component, which the experimental loss barely constrains.</p>
+<p class="meta">Report for review · 2026-12-08 · branches <code>chl-dev-s0-baseline</code> … <code>chl-dev-s6-cleanup</code> (stacked, not merged, not pushed) · source of truth: <code>docs/reports/2026-12-08-bott-refactor-report/</code> on <code>chl-dev-s6-cleanup</code> · companion: the refactor plan (rev 3) and <code>docs/conventions.md</code></p>
+</header>
+<nav class="scroll"><a href="#results">Results</a><a href="#conventions">Conventions</a><a href="#synthetic">Simulated demo</a><a href="#experiment">Experimental demo</a><a href="#ptyrad">PtyRAD checks</a><a href="#bench">Benchmarks</a><a href="#impl">Implementation</a><a href="#calls">Judgement calls</a><a href="#matrix">Compatibility</a><a href="#open">Open questions</a></nav>
+
+<section id="results">
+<h2>Thickness and θ are well determined; tilt_y on the experiment is not</h2>
+<div class="kpis">
+<div class="kpi"><div class="k">Simulated Si [110] (quanpty truth)</div><div class="v">199.7 Å · 35.1° · (1.20, −2.07)</div><div class="s">best of 3 EICF runs; truth 199.7 Å, 35.0°, (1.2, −2.1) mrad. BO best loss 0.0530 is below the truth's 0.0532 (cross-simulator floor)</div></div>
+<div class="kpi"><div class="k">Si 1758 experiment, static model</div><div class="v">219 Å · 94.0° · (2.33, 4.78)</div><div class="s">loss 0.672 (zero tilt: 1.066, MEP values: 0.857); an independent altas run gives (2.47, 4.75), 94.3°, 217 Å</div></div>
+<div class="kpi"><div class="k">Si 1758, 8 frozen-phonon configs</div><div class="v">228 Å · 93.1° · (2.56, 5.40)</div><div class="s">loss 0.566 at eval 12 of 60 (still running on altas); MEP FWHM thickness 228 Å, MEP θ 93.2–93.4°</div></div>
+<div class="kpi"><div class="k">Convention cross-checks</div><div class="v">4 of 4 pass</div><div class="s">tilt sign, θ handedness (rotated atoms), quanpty target, PtyRAD reconstruction of BOTT's own 4D data</div></div>
+</div>
+<p>All runs use profile mode: BO searches tilt and θ, and each evaluation picks the best exit plane. Loss is the EICF tile loss on an 80×80 crop with vacuum-calibrated intensity.</p>
+</section>
+
+<section id="conventions">
+<h2>One convention, checked four independent ways</h2>
+<p>Patterns are indexed (k<sub>y</sub>, k<sub>x</sub>) = (row, col) and shown with <code>origin="upper"</code>. Tilt is PtyRAD's object tilt (tilt_y, tilt_x) in mrad. abTEM receives the beam tilt (−tilt_x, −tilt_y), and its output is transposed. θ &gt; 0 is counter-clockwise as displayed: the crystal is simulated upright, the tilt given to it is R(−θ)τ, and the pattern is rotated by +θ. The full statement and its derivation are in <code>docs/conventions.md</code>.</p>
+<figure><img src="figures/conventions.png" alt="Four rows of diffraction patterns checking the tilt sign, the in-plane rotation, the cross-simulator agreement with quanpty and the experimental frame against the PtyRAD reconstruction."><figcaption><b>Row 1</b>: +tilt_y moves contrast to +row and +tilt_x to +col, as in PtyRAD's object tilt. <b>Row 2</b>: the forward model at θ = 30° matches a simulation of atoms physically rotated by +30° to 0.99% relative L1; −θ gives 2.15% (this is <code>tests/test_rotation_equivalence.py</code>). <b>Row 3</b>: against a quanpty target, the BOTT convention gives loss 0.093; flipping the sign of θ gives 0.71, negating the tilt 0.33 and swapping the tilt axes 0.34. The fifth alternative, (ty, tx) → (−tx, −ty), gives 0.112, close to the correct value because this tilt sits near a mirror line of the 2mm pattern. <b>Row 4</b>: in the raw-data frame (no flip), the [001] direction in the MEP object (93.4°) matches [001] in the PACBED simulated at the MEP values.</figcaption></figure>
+<div class="acc"><b>Q2, flip and handedness.</b> Si [110] has 2mm symmetry, so a transposed PACBED equals the pattern at θ′ = 90° − θ with the two tilt components swapped. In the BOTT forward model at the Si 1758 geometry, the transposed pattern differs from the (90° − θ, swapped-tilt) pattern by 0.05% relative L1; the control with the tilt not swapped differs by 0.92% (<code>scripts/bench/scan_and_flip_checks.py</code>). The PACBED alone therefore cannot fix the handedness; the detector frame has to. The raw 4D mean is used with no flip, the frame PtyRAD reconstructs in (<code>meas_flipT: null</code>, no affine). The MEP [001] direction lands where BOTT's θ puts it (row 4), and the BOTT-simulated 4D data round-trips through PtyRAD (below).</div>
+</section>
+
+<section id="synthetic">
+<h2>Simulated PACBED: recovered down to the cross-simulator floor</h2>
+<p>The target was made with quanpty, not BOTT, so the test also covers the convention and simulator differences. Parameters: Si [110], 199.7 Å, tilt (1.2, −2.1) mrad, θ 35°; 32×32 probe positions at 0.5 Å; 80-pixel detector at the experimental calibration (<code>scripts/synthetic/make_quanpty_pacbed.py</code>). BO bounds were thickness 20–260 Å, tilt ±6 mrad and θ 0–90°, a full Si [110] period being 180°.</p>
+<figure><img src="figures/compare_synthetic.png" alt="Simulated target and BOTT patterns at the truth and at the BO optimum, with difference maps and line profiles."><figcaption>Rows: BOTT at the true parameters and at the EICF optimum. Image panels show each pattern divided by its own inner-disk mean. At the truth the loss is 0.0532 (R = 0.0002); the BO optimum is slightly lower at 0.0530. The residual is horizontal striping in the quanpty target: its 16 Å scan window is not a whole number of unit cells, while BOTT averages exactly one unit cell. That striping sets the 0.053 floor.</figcaption></figure>
+<figure><img src="figures/convergence_synthetic.png" alt="Best loss and tilt error against BO evaluations for EICF and EI in profile mode."><figcaption>Best loss so far (left) and tilt error of the best point (right) for EICF (3 trials, shaded min–max) and EI (1 trial). EICF reaches the floor by evaluation 16–20 in two trials and by 45 in the third. Final tilt errors: 0.04, 0.17 and 0.69 mrad, the last along tilt_x, where the loss is flat. TBD_ALGOS</figcaption></figure>
+</section>
+
+<section id="experiment">
+<h2>Si 1758: a loss valley along tilt_x ≈ +5 mrad, shallow in tilt_y</h2>
+<p>Data and preprocessing:</p>
+<ul class="t">
+<li>Raw 4D datasets 1758 (specimen) and 1750 (vacuum), averaged to PACBED.</li>
+<li>Dead pixels replaced by a 10-pixel median.</li>
+<li>Centre found from the specimen's own bright-field (BF) disk by an edge fit.</li>
+<li>Calibration 0.9974 mrad/px, from the BF-disk radius against the 30 mrad aperture.</li>
+<li>80×80 crop.</li>
+<li>Detector blur fitted to the vacuum (σ 0.68 px).</li>
+</ul>
+<p>Config: <code>configs/si_1758.yaml</code>.</p>
+<figure><img src="figures/landscape_static.png" alt="Heat maps of the loss over tilt_y and tilt_x at four thicknesses and the minimum over thickness, plus loss against thickness."><figcaption>Loss landscape at θ = 93.2° (13×13 tilt grid, ±6 mrad, 1 mrad step; every exit plane to 400 Å; static potential). Colour is log<sub>10</sub>(loss / min) per panel; circles mark each slice's minimum. The valley sits at tilt_x +4…+5 mrad. Along tilt_y, the minimum over thickness stays within 0.03 of the best value between −1 and +4 mrad. The best-tilt location moves with thickness, so thickness and tilt have to be fitted together, which profile mode does. Grid best: (+2, +5) mrad at 219 Å, loss 0.684. Right: loss against thickness at the grid-best tilt and at the grid point nearest the MEP tilt.</figcaption></figure>
+<figure><img src="figures/compare_si1758_static.png" alt="Experimental pattern against BOTT simulations at the BO optimum, at the MEP values and at zero tilt."><figcaption>Experiment against BOTT, static potential. Rows: BO optimum (loss 0.672), MEP values (0.857), zero tilt (1.066). The disk-edge residual, which carries the tilt information, is smallest for the BO optimum. Two features the static model misses: a uniform ~3% excess intensity inside the disk, and a 3.6% central dip in the experiment that is absent from the vacuum (0.4%), so it comes from the specimen. Both are what thermal diffuse scattering does, which motivates the phonon model below.</figcaption></figure>
+<figure><img src="figures/compare_si1758_phonons.png" alt="Experimental pattern against BOTT simulations with frozen phonons at the phonon BO best, the static BO best and the MEP values."><figcaption>The same comparison with 8 frozen-phonon configurations. The phonon model reproduces the experiment's central dip, which the static model lacks. Under this model the static optimum (0.539) already scores below the phonon BO's best at evaluation 12 (0.566). That suggests two stages: a static BO, then a phonon refinement started from its optimum. The uniform ~3% excess inside the disk persists, so it is more likely inelastic loss, which vacuum calibration does not model, than thermal diffuse scattering.</figcaption></figure>
+<h3>What moved the experimental loss: one-at-a-time ablation</h3>
+<p>Each row reverts one choice in the production config and keeps the others. Loss is taken at the best exit plane (20–400 Å) for two fixed tilts, static model (<code>scripts/bench/ablation_si1758.py</code>).</p>
+<div class="scroll"><table>
+<thead><tr><th>Variant</th><th class="num">loss at the BO optimum (2.33, 4.78, 94.0°)</th><th class="num">loss at the MEP values (−0.1, 2.4, 93.2°)</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td><b>Production</b>: BF-disk calibration, specimen-disk centre, blur auto</td><td class="num"><b>0.672</b> (219 Å)</td><td class="num"><b>0.814</b> (181 Å)</td><td>0.9974 mrad/px, centre (39.73, 39.83)</td></tr>
+<tr><td>Detector blur none</td><td class="num">1.265 (234 Å)</td><td class="num">1.599 (186 Å)</td><td>σ 0.68 px fitted to the vacuum halves the loss</td></tr>
+<tr><td>Centre on the vacuum disk</td><td class="num">0.782 (230 Å)</td><td class="num">1.080 (211 Å)</td><td>the specimen disk sits 0.34 px further along +col</td></tr>
+<tr><td>PtyRAD calibration (1.0218 mrad/px)</td><td class="num">3.763 (238 Å)</td><td class="num">3.997 (188 Å)</td><td>a 2.4% scale error moves the disk rim by about 0.7 px</td></tr>
+</tbody></table></div>
+<p>With frozen phonons (8 configs, u<sub>rms</sub> 0.076 Å), the loss at the static BO optimum drops from 0.672 to 0.539, and at the MEP values from 0.857 to 0.684 (both at a fixed thickness).</p>
+</section>
+
+<section id="ptyrad">
+<h2>PtyRAD checks: the convention survives a ptychographic round trip</h2>
+<p>BOTT simulated a 4D dataset of 64×64 positions at a 0.5 Å step (Si [110], θ 35°, tilt (+1.2, −2.1) mrad, 202 Å, 128² detector at PtyRAD's calibration; <code>scripts/synthetic/make_bott_4d.py</code>). PtyRAD v1 reconstructed it from the Si 1758 MEP template with the object tilt held fixed at four values (20 slices × 10 Å, 200 iterations, positions fixed).</p>
+<figure><img src="figures/ptyrad_check_bott4d.png" alt="Depth-summed phase and residual slice lean for four PtyRAD reconstructions with different fixed tilts."><figcaption>With BOTT's own tilt, PtyRAD reaches the lowest loss (0.3401), round atom columns, no residual slice lean and θ = 35.0° from the 004 reflection. Zero tilt costs some loss (0.3561) and leaves a lean of the correct sign. Negating or swapping the tilt is worse than zero tilt and moves the recovered θ to 111.6° or 138.3°, so a sign or axis error would show up downstream.</figcaption></figure>
+<div class="acc open"><b>The MEP slice lean is not a quantitative tilt reference.</b> With zero tilt, the slice lean reads (+0.17, −0.27) mrad against a true (+1.2, −2.1): the right sign, about 1/7 of the size. The Si 1758 MEP lean of (−0.1, +2.4) mrad is therefore a lower bound on the tilt, consistent in direction with BOTT's tilt_x of +4.8. It cannot arbitrate tilt_y.</div>
+<p>On the real data, fixed-tilt PtyRAD runs at zero, MEP, BOTT-static and negated BOTT tilts are queued on altas. TBD_PTYRAD_REAL</p>
+</section>
+
+<section id="bench">
+<h2>Benchmarks</h2>
+<h3>Forward model (RTX 5000 Ada, 32 GB)</h3>
+<div class="scroll"><table>
+<thead><tr><th>Runner</th><th>What one call gives</th><th class="num">to 100 Å</th><th class="num">to 250 Å</th><th class="num">to 400 Å</th><th class="num">GPU pool peak</th></tr></thead>
+<tbody>
+<tr><td>legacy code_A (0.115 Å, 40 mrad, dz 3.84)</td><td>one thickness, potential rebuilt each call</td><td class="num">12.3 s</td><td class="num">14.1 s</td><td class="num">15.7 s</td><td class="num">7.4 GB</td></tr>
+<tr><td>new, code_A physics (window scan, sampling grid)</td><td>all 106 exit planes; potential cached (2.0 s once)</td><td class="num">2.1 s</td><td class="num">5.7 s</td><td class="num">9.8 s</td><td class="num">10.1 GB</td></tr>
+<tr><td>new default, code_A geometry (dz 1.92, unit-cell scan, commensurate grid)</td><td>all 210 exit planes</td><td class="num">3.7 s</td><td class="num">14.3 s</td><td class="num">22.2 s</td><td class="num">11.0 GB</td></tr>
+<tr><td>legacy code_B (0.08 Å, 56 mrad)</td><td>one thickness</td><td class="num">14.5 s</td><td class="num">18.7 s</td><td class="num">22.4 s</td><td class="num">15.4 GB</td></tr>
+<tr><td>new, Si 1758 production (0.10 Å, 58.8 mrad, crop 80)</td><td>all 210 exit planes</td><td class="num">5.1 s</td><td class="num">16.2 s</td><td class="num">25.9 s</td><td class="num">14.3 GB</td></tr>
+<tr><td>legacy code_B + phonons</td><td>one thickness</td><td class="num">69 s</td><td class="num">154 s</td><td class="num">234 s</td><td class="num">17.5 GB</td></tr>
+<tr><td>new production + 8 phonon configs</td><td>all 210 exit planes</td><td class="num">39 s</td><td class="num">131 s</td><td class="num">208 s</td><td class="num">18.4 GB</td></tr>
+</tbody></table></div>
+<p>With the old physics, the new code is 1.6× faster per call and returns every thickness instead of one. The new defaults (half the slice thickness, unit-cell scan) cost about 2× more per call than that. Per BO evaluation in profile mode they are still about as fast as the legacy single-thickness call, and replace the 1-D thickness search the legacy BO did with a dense profile. GPU memory rises by 3–4 GB because the exit-plane stack is kept.</p>
+<h3>Scan mode (Q9: 0.5 mrad threshold)</h3>
+<p>TBD_Q9</p>
+<h3>BO algorithms</h3>
+<p>TBD_ALGOTABLE</p>
+</section>
+
+<section id="impl">
+<h2>Implementation</h2>
+<div class="scroll"><table>
+<thead><tr><th>Module</th><th>Responsibility</th></tr></thead>
+<tbody>
+<tr><td><code>bott.config</code></td><td>YAML with <code>extends</code>, <code>--set key=value</code> overrides, explicit (absolute or config-relative) paths, validation with readable errors; no environment variables</td></tr>
+<tr><td><code>bott.conventions</code></td><td>the single place where the quanpty/PtyRAD convention lives: abTEM transpose, tilt mapping, rotation matrix</td></tr>
+<tr><td><code>bott.experiment</code></td><td>tif / npy / 4D HDF5 mean, flip, dead pixels, BF-disk centre (edge fit) and calibration, centred crop, vacuum with its own centre</td></tr>
+<tr><td><code>bott.simulation</code></td><td>cached abTEM potential, exit-plane stacks, unit-cell scan on a commensurate grid, explicit frozen-phonon loop</td></tr>
+<tr><td><code>bott.detector</code></td><td>rotation, crop and resampling in one area-weighted interpolation, then blur (none, σ in px, or auto)</td></tr>
+<tr><td><code>bott.forward</code></td><td>(t, tilt, θ) in the detector frame → pattern on the experimental grid, for one t or all exit planes</td></tr>
+<tr><td><code>bott.symmetry</code></td><td>rotation order about the beam axis from the CIF (spglib; screw axes excluded) → θ period</td></tr>
+<tr><td><code>bott.bo</code></td><td>physics-free BO loop: EICF, EI, KG, TS, Random; named parameters, checkpoint and resume with RNG state</td></tr>
+<tr><td><code>bott.pipeline</code>, <code>bott.cli</code></td><td>Problem (profile or direct thickness), run directories keyed by a config hash, post-BO thickness polish; <code>bott-run run|check</code></td></tr>
+<tr><td><code>bott.legacy</code></td><td>pre-refactor modules, importable, pinned by the golden tests of stage 0</td></tr>
+</tbody></table></div>
+<p>Branches are stacked one per stage: s0 baseline → s1 clean-up → s2 config → s3 forward → s4 rotation → s6 clean-up. Stage 5 (exit planes) was folded into s3, which had to restructure the simulator anyway. There are 23 commits since the plan, each with its tests. Tests: 48 fast tests pass with 1 expected failure (xfail); 5 slow pipeline tests pass. Usage:</p>
+<pre><code>bott-run check --config configs/si_1758.yaml          # load, preprocess, one forward call, print the problem
+bott-run run   --config configs/si_1758.yaml --set bo.algo=EICF --trials 0 1 2
+python scripts/analysis/landscape.py --config configs/si_1758.yaml --out land.npz   # grid, shardable
+python scripts/analysis/compare_patterns.py --config configs/si_1758.yaml --params 219 2.33 4.78 94.0 --out cmp.png</code></pre>
+</section>
+
+<section id="calls">
+<h2>Judgement calls</h2>
+<ol class="t">
+<li><b>Handedness from the raw-data frame, not from the PACBED (Q2).</b> A 2mm pattern cannot tell its handedness apart; the frame PtyRAD reconstructs in is the downstream contract. Evidence: MEP [001] direction against BOTT θ (row 4 of the convention figure); the PtyRAD round trip.</li>
+<li><b>Calibration from the BF disk.</b> PtyRAD's dk gives a 4× worse loss on this dataset. The dk value suits ptychography, where a 2.5% scale error is absorbed elsewhere; PACBED matching is directly sensitive to the disk edge.</li>
+<li><b>Centre on the specimen disk.</b> It sits 0.3 px from the vacuum disk (beam shift between acquisitions). The edge fit uses half-maximum crossings along 360 rays with an extrapolated inner level, because the gradient-based fit was biased by the disk's internal structure.</li>
+<li><b>Detector blur <code>auto</code> on in the Si config</b> (default remains none, as decided). It halved the loss and fixed the ranking of tilts.</li>
+<li><b>Frozen phonons as an explicit loop</b> of seeded configs, each with a cached potential. abTEM's lazy ensemble ran out of 32 GB. Off by default because of the 8× cost; a separate config turns it on for final refinement.</li>
+<li><b>Profile mode by default.</b> BO searches tilt and θ, and each evaluation takes the best exit plane. Thickness comes for free from the stack, and the BO dimension drops by one. Direct mode stays available and is being benchmarked.</li>
+<li><b>θ period from the CIF</b> (Si → 2-fold → 180°), with an override and a warning when the BO range exceeds one period. The experimental θ range was set to 83–103°, ±10° around the MEP θ.</li>
+<li><b>Synthetic target from quanpty</b>, not from BOTT, so the test covers convention and simulator. Cost: a 0.053 loss floor from window-scan striping (identified above).</li>
+<li><b><code>max_iter</code> is not part of the run hash</b>, so a finished run can be extended by resuming its checkpoint.</li>
+<li><b>Legacy code kept importable</b> under <code>bott/legacy/</code>; the one unimportable file (<code>visualization.py</code>, which imports a missing <code>.metrics</code>) is in <code>archive/pending_removal/</code>. Nothing was deleted, per Q11.</li>
+<li><b>altas synthetic benchmark trimmed.</b> Direct-mode EI, TS and KG (9 tasks) were cancelled, because direct versus profile is answered by EICF and Random alone. The array is throttled to 4 to leave MIG slices for other users.</li>
+</ol>
+</section>
+
+<section id="matrix">
+<h2>Compatibility matrix</h2>
+<div class="scroll"><table>
+<thead><tr><th>Feature</th><th>Setting</th><th>Status</th><th>Reason / evidence</th></tr></thead>
+<tbody>
+<tr><td>Profile mode</td><td>EICF, EI</td><td class="y">works</td><td>synthetic (4 runs) and Si 1758 (3 runs)</td></tr>
+<tr><td>Profile mode</td><td>TS, KG, Random</td><td class="e">TBD_M1</td><td>altas array 112875</td></tr>
+<tr><td>Direct mode (thickness as a BO dimension)</td><td>EICF, Random</td><td class="e">TBD_M2</td><td>altas array 112875; slow pipeline test covers the code path</td></tr>
+<tr><td>Direct mode</td><td>EI, TS, KG</td><td class="e">untested</td><td>cancelled from the benchmark (above)</td></tr>
+<tr><td>θ in BO</td><td>any crystal with a CIF</td><td class="y">works</td><td>period from spglib; tested for Si, SrTiO<sub>3</sub>, hcp, P1</td></tr>
+<tr><td>θ in BO</td><td>cell with c not along the beam</td><td class="n">unsupported</td><td><code>rotation_order</code> raises; reorient the CIF first</td></tr>
+<tr><td>Frozen phonons</td><td>profile BO</td><td class="y">works</td><td>altas run 112881</td></tr>
+<tr><td>Frozen phonons</td><td>landscape grid</td><td class="e">TBD_M3</td><td>altas array 112882 (9 shards)</td></tr>
+<tr><td>Detector blur <code>auto</code>, vacuum-calibrated intensity, BF-disk calibration, centre <code>vacuum</code></td><td>no vacuum pattern</td><td class="n">unsupported</td><td>config error at load: each needs the vacuum reference</td></tr>
+<tr><td>Legacy window scan</td><td>new forward model</td><td class="y">works</td><td>benchmark row "new, code_A physics"; Q9 check</td></tr>
+<tr><td>Resume</td><td>changed <code>max_iter</code></td><td class="y">works</td><td>slow pipeline test</td></tr>
+<tr><td>Resume</td><td>any other config change</td><td class="y">new run</td><td>by design: the run directory is a hash of the config</td></tr>
+<tr><td>Input formats</td><td>tif, npy, 4D HDF5 (mean)</td><td class="y">works</td><td>others raise</td></tr>
+<tr><td>Legacy runners (<code>bott.legacy</code>)</td><td>after the move to <code>bott/legacy</code></td><td class="y">works</td><td>golden and unit tests pass after the move (8 passed, 1 expected failure)</td></tr>
+<tr><td>All exit planes as BO observations (plan B2)</td><td>—</td><td class="n">not implemented</td><td>profile mode delivers most of the benefit; see open questions</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="open">
+<h2>Open questions and blockers</h2>
+<ol class="t">
+<li><b>tilt_y on Si 1758.</b> The loss valley is shallow in tilt_y. Independent runs agree on tilt_x (4.3–4.8 mrad static, 5.4 with phonons) but spread over 1.8–2.6 mrad in tilt_y, and the MEP lean reads −0.1. The real-data fixed-tilt PtyRAD runs are the intended referee. Other options: a larger crop to include HOLZ lines, or the phonon model, which changes the in-disk intensity that tilt_y mostly acts on.</li>
+<li><b>Static against phonon model.</b> Phonons lower the loss by 15% and move the thickness from 219 to 228 Å, toward the MEP FWHM, but cost 8×. Should phonons become the default for experimental data, with static used only for a coarse first pass?</li>
+<li><b>Plan B2</b> (every exit plane as a separate observation for the GP) is not implemented. It is worth doing only if profile mode shows a weakness in the algorithm benchmark.</li>
+<li><b>Legacy deletions</b> (<code>archive/pending_removal/</code>, and eventually <code>bott/legacy</code>) need sign-off from Dasol and Poompol.</li>
+<li><b>Blocker: altas A100 queue.</b> The phonon landscape and the real-data PtyRAD runs wait behind other users' jobs. If they do not start, both can run on the local GPUs once this work frees them.</li>
+</ol>
+</section>
+
+<footer>Generated from the runs in <code>~/scratch/bott-runs</code> (local) and <code>~/bott-runs</code> (altas). Figures: <code>scripts/analysis/</code>. Nothing has been merged or pushed.</footer>
+</div>
+</body>
+</html>
