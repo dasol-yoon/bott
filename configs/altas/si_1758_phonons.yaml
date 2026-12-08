@@ -1,0 +1,4 @@
+extends: si_1758.yaml
+name: si_1758_phonons
+specimen:
+  frozen_phonons: {enabled: true, n_configs: 8, sigmas: 0.076, seed: 42}

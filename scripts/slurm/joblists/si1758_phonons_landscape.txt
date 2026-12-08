@@ -1,0 +1,9 @@
+scripts/analysis/landscape.py --config configs/altas/si_1758_phonons.yaml --ty -4 4 9 --tx -2 6 9 --out /home/fs01/cl2696/bott-runs/results/landscape/si_1758_phonons_theta93.npz --shard 0/9
+scripts/analysis/landscape.py --config configs/altas/si_1758_phonons.yaml --ty -4 4 9 --tx -2 6 9 --out /home/fs01/cl2696/bott-runs/results/landscape/si_1758_phonons_theta93.npz --shard 1/9
+scripts/analysis/landscape.py --config configs/altas/si_1758_phonons.yaml --ty -4 4 9 --tx -2 6 9 --out /home/fs01/cl2696/bott-runs/results/landscape/si_1758_phonons_theta93.npz --shard 2/9
+scripts/analysis/landscape.py --config configs/altas/si_1758_phonons.yaml --ty -4 4 9 --tx -2 6 9 --out /home/fs01/cl2696/bott-runs/results/landscape/si_1758_phonons_theta93.npz --shard 3/9
+scripts/analysis/landscape.py --config configs/altas/si_1758_phonons.yaml --ty -4 4 9 --tx -2 6 9 --out /home/fs01/cl2696/bott-runs/results/landscape/si_1758_phonons_theta93.npz --shard 4/9
+scripts/analysis/landscape.py --config configs/altas/si_1758_phonons.yaml --ty -4 4 9 --tx -2 6 9 --out /home/fs01/cl2696/bott-runs/results/landscape/si_1758_phonons_theta93.npz --shard 5/9
+scripts/analysis/landscape.py --config configs/altas/si_1758_phonons.yaml --ty -4 4 9 --tx -2 6 9 --out /home/fs01/cl2696/bott-runs/results/landscape/si_1758_phonons_theta93.npz --shard 6/9
+scripts/analysis/landscape.py --config configs/altas/si_1758_phonons.yaml --ty -4 4 9 --tx -2 6 9 --out /home/fs01/cl2696/bott-runs/results/landscape/si_1758_phonons_theta93.npz --shard 7/9
+scripts/analysis/landscape.py --config configs/altas/si_1758_phonons.yaml --ty -4 4 9 --tx -2 6 9 --out /home/fs01/cl2696/bott-runs/results/landscape/si_1758_phonons_theta93.npz --shard 8/9

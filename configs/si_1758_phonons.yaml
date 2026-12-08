@@ -1,0 +1,7 @@
+# Si 1758 with frozen phonons (thermal diffuse scattering). 8x the cost of the static model: for the final fit.
+# Si at room temperature: B ~ 0.46 A^2 -> u_rms = sqrt(B / 8 pi^2) ~ 0.076 A per axis.
+# At the MEP tilt: loss 0.81 (static) -> 0.68, best thickness 180 -> 253 A (flat valley through 228 A).
+extends: si_1758.yaml
+name: si_1758_phonons
+specimen:
+  frozen_phonons: {enabled: true, n_configs: 8, sigmas: 0.076, seed: 42}

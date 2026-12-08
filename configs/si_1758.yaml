@@ -16,6 +16,10 @@ experiment:
     crop: [80, 80]
 calibration:
   inplane_rotation_deg: 93.2       # from the MEP reconstruction; free it with bo.params.inplane_rotation_deg
+postprocess:
+  # The detector PSF is not negligible: a Gaussian fitted to the 1750 vacuum gives sigma = 0.68 px and halves the
+  # loss at the MEP tilt (1.60 -> 0.81); without it, large tilts (smoother patterns) fit better than the MEP tilt.
+  detector_blur: auto
 bo:
   params:
     thickness_A: [20.0, 400.0]

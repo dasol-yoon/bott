@@ -1,0 +1,8 @@
+# Si 1758 on altas: the raw 4D files in +data (originals), results under ~/bott-runs/results.
+extends: ../si_1758.yaml
+name: si_1758
+experiment:
+  pattern: {path: /home/fs01/cl2696/workspace/+data/20260909_CHL_Andromeda_AWS_JJ02/fix/1758_300kv_30mrad_300mm_14.5Mx_df10.hdf5}
+  vacuum: {path: /home/fs01/cl2696/workspace/+data/20260909_CHL_Andromeda_AWS_JJ02/fix/1750_300kv_30mrad_300mm_14.5Mx_df10_vacuum.hdf5}
+output:
+  dir: /home/fs01/cl2696/bott-runs/results

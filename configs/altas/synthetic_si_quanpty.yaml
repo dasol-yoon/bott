@@ -1,0 +1,7 @@
+extends: ../synthetic_si_quanpty.yaml
+name: synthetic_si_quanpty
+experiment:
+  pattern: /home/fs01/cl2696/bott-runs/data/si110_q1/pacbed_199.7A.npy
+  vacuum: /home/fs01/cl2696/bott-runs/data/si110_q1/vacuum.npy
+output:
+  dir: /home/fs01/cl2696/bott-runs/results
