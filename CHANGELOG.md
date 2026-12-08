@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 - In-plane rotation theta as an optional BO parameter; rotation order from the CIF via spglib (`bott/symmetry.py`).
 - BO loop (`bott/bo.py`) independent of the physics, named parameters, checkpoint/resume, `thickness_mode: profile`;
   reproduces the legacy EI / EICF proposals.
+- Defaults: `bo.algo: TS`, `bo.thickness_mode: profile` (benchmark in the 2026-12-08 report); was EICF / direct.
 - Probe-current drift: `experiment.dose` interpolates the vacuum counts in time between vacuum references (cold FEG).
 - Robust (Theil-Sen) slice-lean tilt readout of PtyRAD reconstructions (`scripts/calibrate/mep_reference.py`).
 - SLURM scripts pin OMP/MKL/OpenBLAS/numba threads to the allocated CPUs (altas does not bind jobs to cores).
