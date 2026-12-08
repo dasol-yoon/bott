@@ -1,6 +1,6 @@
 # BOTT clean-up and refactor plan
 
-Status: **draft for review** (2026-12-08). Branch: `chl-dev` (from `resize-sim` @ a270b95).
+Status: **draft for review**, revision 2 (2026-12-08: rotation/tilt convention and TDD rules from review). Branch: `chl-dev` (from `resize-sim` @ a270b95).
 Evidence for every "broken / stale / works" statement below is in
 `docs/reports/2026-12-08-bott-codebase-review.html` (execution results of every runner and notebook).
 
@@ -10,15 +10,20 @@ Evidence for every "broken / stale / works" statement below is in
    explicitly archived. No loose files at the root.
 2. Reproducible runs: one entry point driven by a YAML config. Results carry the resolved config. No notebooks
    outside `archive/`.
-3. A forward model whose geometry is explicit and tested: calibration, in-plane rotation, tilt frame, resampling,
-   detector blur and intensity scaling. Everything is expressed in the **experimental pattern's frame**.
+3. A forward model whose geometry is explicit and tested: calibration, in-plane rotation, tilt frame, cropping,
+   resampling, detector blur and intensity scaling. Tilts and rotation are given in the **detector frame**; the crystal
+   is always simulated upright.
 4. Thickness handled through abTEM exit planes, with "feed all thicknesses to BO" available as an opt-in upgrade.
 
 ## Ground rules
 
 - One stage = one branch off the previous stage (`chl-dev/s0-baseline`, `chl-dev/s1-cleanup`, ...). Commit in logical
   units. Nothing is merged into `chl-dev` or pushed without explicit approval.
-- Tests first (pytest), then implementation. Run the full suite at the end of every stage and report pass/fail counts.
+- **Test-driven, with logical commits.** For every unit of behaviour: write the failing test, run it and see it fail
+  for the expected reason, implement, and see it pass. Each commit is one logical unit (test + the code that makes it
+  pass, or a pure refactor with tests unchanged). The message says what changed and why. Expected-to-fail tests for
+  later stages are committed as `xfail(strict=True)`, so the suite stays green and a fix that lands early is noticed.
+- Run the full suite at the end of every stage and report pass/fail counts.
 - Behaviour-changing fixes are config switches whose **default reproduces the current behaviour** until a benchmark
   justifies flipping the default. Each flip is recorded with its numbers in `CHANGELOG.md`.
 - Benchmark data and outputs live under `~/scratch/bott-bench/`, never on network mounts.
@@ -123,13 +128,15 @@ experiment:
   preprocess:                      # applied to the exp pattern and vacuum ref identically
     dead_pixels: {method: none}    # none | median3 | mask_file
     background: {method: none}
+    flip: none                     # none | ud | lr | transpose: bring the exp pattern into the simulator's
+                                   # handedness (tilt_y along +row, tilt_x along +col). Q2
     center: auto                   # auto (BF-disk centroid) | [row, col]
     crop: null                     # null | [M_row, M_col] around the centre
 calibration:
   convergence_angle_mrad: 30.0
   sampling: {method: bf_disk, threshold: 0.5, robust: false}   # or {method: fixed, mrad_per_px: 0.999}
-  rotation_deg: 0.0                # sim → exp in-plane rotation (Stage 4)
-  flip: none                       # none | transpose (handedness, Stage 4)
+  inplane_rotation_deg: 0.0        # θ0: crystal in-plane rotation in the detector frame (Stage 4); used when
+                                   # bo.params.inplane_rotation_deg is not optimised
 specimen:
   cif: data/si/one_layer_Si_110_77A.cif
   extent_A: [77.3, 77.3]
@@ -147,16 +154,17 @@ simulation:
   scan: {mode: window, start_A: [35, 35], end_A: [40, 40], step_A: 0.3}   # Stage 3 adds mode: unit_cells
   thickness: {mode: single}        # Stage 5 adds exit_planes
   device: gpu
-postprocess:                       # simulation only; all in exp pixels, after resampling to the exp grid
+postprocess:                       # simulation only; applied to the raw position-averaged PACBED (Stage 3/4)
   resample: {method: area, oversample: 8}
-  crop: null
-  detector_blur_px: 1.0
+  crop: null                       # exp field of view by default
+  detector_blur_px: 1.0            # in exp pixels, after resampling
   intensity: {mode: vacuum_calibrated, scale: 1000}   # | sum | raw
 bo:
   params:
     thickness_A: [10, 500]
-    tilt_row_mrad: [-10, 10]       # exp frame (Stage 4); identical to abTEM tilt_x while rotation=0, flip=none
-    tilt_col_mrad: [-10, 10]
+    tilt_y_mrad: [-10, 10]         # detector frame, along +row (Stage 4)
+    tilt_x_mrad: [-10, 10]         # detector frame, along +col (Stage 4)
+    inplane_rotation_deg: null     # null = fixed at calibration.inplane_rotation_deg; [lo, hi] = optimise θ (Stage 4)
   algo: EICF                       # EI | KG | TS | Random | EICF
   n_init: 7
   max_iter: 50
@@ -196,9 +204,13 @@ Split the pipeline into three explicit modules, each a pure function of (config,
   centre). Returns `ExpPattern(image, vacuum, mrad_per_px, center_px, shape)`.
 - `bott/simulation.py`: abTEM wrapper (a merge of `physics_models.simulate_cbed` and `SimuAbTEM` from
   `refactor_CHL:bott/gradient.py`). Returns `SimPattern(stack[n_t, ny, nx], angular_sampling, thicknesses)`.
-- `bott/detector.py`: maps `SimPattern` → exp grid: rotation/flip + area-weighted resampling (one interpolation), then
-  crop, then blur in px, then intensity scaling. **Applied to every simulated pattern, including a synthetic ground
-  truth.** Today the blur lives in `optimization.py` and the synthetic GT is never blurred.
+- `bott/detector.py`: operates on the **raw, position-averaged PACBED**, right after scan averaging (per-position CBEDs
+  are never interpolated). In order: in-plane rotation by θ → crop to the exp field of view → resample to the exp
+  sampling → detector blur (σ in exp px) → intensity scaling. Rotation, crop and resampling are carried out as **one
+  area-weighted interpolation** (each exp output sub-pixel is pulled back through the rotation onto the raw sim
+  grid). That is mathematically the same sequence without three successive interpolations, and a test checks it
+  against the literal sequence (Q3). **Applied to every simulated pattern, including a synthetic ground truth.**
+  Today the blur lives in `optimization.py` and the synthetic GT is never blurred.
 
 Fixes, each behind a config switch (default = old behaviour) and each with a test:
 
@@ -214,51 +226,79 @@ Fixes, each behind a config switch (default = old behaviour) and each with a tes
 Benchmark: on Si-A/B, compare the old and new scan modes. Report the time per simulation, and how far the best (t, tilt)
 found moves (3 trials each). Decide the default from that.
 
-## Stage 4: In-plane rotation and the experimental frame
+## Stage 4: In-plane rotation, tilt in the detector frame
 
-Principle: **simulate the crystal upright** (crystal axes along the abTEM x/y axes, as the CIF defines them), then
-**rotate the simulated diffraction pattern into the experimental frame**. The experimental pattern is never
-interpolated; it stays exactly as measured. Tilts are parameterised and reported **in the experimental frame**.
+Principle (decided 2026-12-08): simulating the crystal **upright** is cheapest, so the crystal is always simulated
+upright and in-plane rotation is emulated on the pattern. The user gives (t, θ, tilt_y, tilt_x) with the tilts in the
+**detector frame**. The forward model rotates the tilt vector into the upright-crystal frame, simulates, and rotates
+the final pattern by θ. The result is the pattern of a crystal rotated in-plane by θ and tilted by (tilt_y, tilt_x) as
+seen on the detector.
 
-### Conventions (to be pinned down by tests before any code depends on them)
+### Frames and conventions
 
-- Sim frame S: abTEM arrays are `(..., kx, ky)`, i.e. axis −2 = x and axis −1 = y. Verified 2026-12-08: `tilt_x`
-  changes the row (axis −2) asymmetry and `tilt_y` the column asymmetry.
-- Exp frame E: detector image `(row, col)`. Angles are k_E = ((row − r0), (col − c0)) · s, in mrad.
-- Sim → exp map: **k_E = R(θ) · F · k_S**, with F ∈ {I, swap} (handedness) and
-  R(θ) = [[cos θ, −sin θ], [sin θ, cos θ]] acting on (row, col) column vectors. Positive θ turns +row towards +col.
-  With `imshow(origin='upper')` (rows down, cols right) that should look counter-clockwise on screen. **Verify by test,
-  not by eye.**
-- Resampling: for each exp output sub-pixel at k_E, sample the sim at k_S = F⁻¹ R(−θ) k_E. Rotation and swap have
-  |det| = 1, so the solid-angle factor stays (s_E / s_S)², and area weighting and intensity conservation carry over
-  unchanged.
-- Tilt: a small specimen-tilt vector transforms like k. BO proposes τ_E = (τ_row, τ_col), and abTEM receives
-  (tilt_x, tilt_y) = F⁻¹ R(−θ) τ_E. The reported tilt is τ_E. The sign relation between abTEM's `tilt` and the
-  physical specimen/beam tilt direction is a separate question, recorded but not needed for fitting.
-- Angular coverage: the sim must cover the exp grid's corners after rotation:
-  `max_angle_sim ≥ s · ½·√(M_row² + M_col²)` (A: 56.5 mrad), and `max_angle_sim ≤` the anti-alias cutoff
-  λ/(3·Δx) (A at 0.115 Å: 57.0 mrad, so it just fits; B, 112² at 0.999 mrad/px: 79.1 mrad, needs Δx ≤ 0.083 Å).
-  The config loader enforces both and suggests `lateral_sampling_A` when the second fails.
+- **Detector frame D:** the exp pattern after initial preprocessing (including the optional `flip` that makes its
+  handedness match the simulator), arrays `(row, col)`. **tilt_y is along increasing row index, tilt_x along increasing
+  column index.**
+- **Crystal / simulator frame C:** the simulator wrapper's output, also `(row, col)`, with the crystal upright: CIF
+  y along +row, CIF x along +col. abTEM itself returns `(…, kx, ky)` arrays (verified 2026-12-08: abTEM `tilt_x`
+  acts on axis −2 = rows), so the wrapper **transposes abTEM's last two axes** to `(ky, kx)` and passes
+  `tilt=(tilt_x_C, tilt_y_C)` to abTEM. `SimuAbTEM` on `refactor_CHL` uses the same transpose.
+  - **Consequence:** today's runners compare untransposed abTEM arrays with the exp image, so their `tilt_x` acts along
+    rows. Under the new convention, old results read as (tilt_x, tilt_y) swapped, and the pre-rotated Si A/B files
+    need `flip: transpose` to keep their old alignment, if that alignment was correct (Q2).
+- **Rotation sign (Q1):** proposed: θ > 0 rotates the crystal and its pattern **counter-clockwise as displayed with
+  `imshow(origin='upper')`**, i.e. a feature at +col (right) turned by +90° lands at −row (up). That matches
+  `scipy.ndimage.rotate` and PIL, to be confirmed by test. With vectors written as (x, y) = (col, −row) (y up on
+  screen), R(θ) = [[cos θ, −sin θ], [sin θ, cos θ]].
+- **Forward model for (t, θ, τ_D):**
+  1. τ_C = R(−θ) τ_D. The crystal rotated by θ under detector-frame tilt τ_D equals the upright crystal under tilt
+     R(−θ)τ_D, because tilt is a vector in the specimen's angular frame.
+  2. Simulate the upright crystal with tilt τ_C → raw position-averaged PACBED P_C on the sim grid.
+  3. Detector model: P_D(k) = P_C(R(−θ) k), i.e. the pattern turned by +θ. Then crop to the exp field of view,
+     resample to exp sampling, blur (px), scale.
+  Rotation is area-preserving (|det R| = 1), so the solid-angle factor stays (s_exp/s_sim)² and intensity
+  conservation carries over.
+- **Angular coverage:** the raw PACBED must cover the exp field of view's corners for **every** θ. The corner radius is
+  rotation-invariant, so the requirement is `max_angle_sim ≥ s · ½·√(M_row² + M_col²)` (A: 56.5 mrad) and
+  `≤` the anti-alias cutoff λ/(3·Δx) (A at 0.115 Å: 57.0 mrad, just fits; B at 112² and 0.999 mrad/px: 79.1 mrad,
+  needs Δx ≤ 0.083 Å). The config loader enforces both and suggests a `lateral_sampling_A` when the second fails.
 
-### Tasks
+### θ as an optional BO parameter
 
-- [ ] Tests first:
-  1. Rotate a synthetic asymmetric pattern (an off-centre Gaussian at known k_S) by θ = +30°, and assert that the
-     peak lands at R(θ)k_S in exp pixels. Repeat with `flip: transpose`.
-  2. Round trip: resample(sim, θ) vs resample(rotate_sim_array(sim, θ), 0), within interpolation tolerance.
-  3. Tilt frame: simulate a thick crystal with τ_E along +row for θ ∈ {0, 30°, −8°}. The antisymmetric part of the
-     resampled pattern must point along +row in every case.
-  4. Intensity is conserved for θ ≠ 0.
-- [ ] Extend `resample_to_angular_grid` (or a new `detector.map_to_exp`) with `rotation_deg` and `flip`.
-- [ ] Re-derive the Si data path from the **raw** 128² TIFFs: centre + crop only, no rotation. Recover θ by fitting
-      (`scripts/calibrate/fit_rotation.py`: registration of a zero-tilt sim against the exp pattern on an annulus
-      outside the BF disk). The offline rotation applied to today's files is `scipy.ndimage.rotate(raw, −8°)` (recovered
-      2026-12-08). On the raw data, expect |θ| ≈ 8° (the inverse of that offline rotation). Its sign in the R(θ)
-      convention above is not yet established, because scipy's angle convention has not been mapped onto R(θ). Fix it
-      with test 1, together with the handedness question (finding D in the review).
-- [ ] Compare on Si A/B: (old) offline-rotated exp + θ = 0, vs (new) raw exp + fitted θ. Report the best (t, τ),
-      the loss, and the BF-edge blur fit for each. The new path should remove the offline interpolation blur from the
-      exp data.
+- `bo.params.inplane_rotation_deg: null` → θ fixed at `calibration.inplane_rotation_deg`.
+  `[lo, hi]` → θ becomes a 4th continuous BO dimension (with t, tilt_y, tilt_x), bounded by that range.
+- The range exists to remove **symmetry-induced degeneracy**. If the crystal has an n-fold rotation axis along the
+  beam, θ and θ + 360°/n give identical patterns at the same detector-frame tilt, so the range should span at most
+  360°/n (Si [110]: 2-fold, ≤ 180°). Projection can add near-symmetries (e.g. a 3-fold axis looks 6-fold to
+  first order), so ranges narrower than 360°/n around a calibrated θ0 are recommended. The loader warns when the range
+  exceeds 360°/n for the axis order the user declares (`specimen.rotation_symmetry_order`), or a value detected from
+  the CIF (Q4).
+- Changing θ changes τ_C, so every new θ needs a new simulation; there is no post-hoc rotation shortcut except at
+  τ_D = 0. The cache key includes θ.
+- EICF tiles stay defined in the detector frame (they partition the exp grid), so they are unaffected by θ.
+
+### Tasks (each: failing test → implementation → commit)
+
+- [ ] Simulator wrapper transposes to `(ky, kx)`. Test: a tilt along abTEM x shows up along columns of the wrapper
+      output (antisymmetry metric from the review).
+- [ ] Pattern rotation. Test: an off-centre Gaussian at +col, rotated by +90°, lands at −row (pins Q1). The single
+      interpolation matches the literal rotate → crop → resample sequence within interpolation tolerance. Intensity is
+      conserved for θ ≠ 0.
+- [ ] Tilt transform. Test: for θ ∈ {0°, 30°, −8°}, simulate a thick crystal with τ_D = (0, +8 mrad), i.e. along +col.
+      The antisymmetric part of the detector-frame pattern must point along ±col with the same sign for every θ.
+      Repeat with τ_D along +row.
+- [ ] Equivalence test (the defining property). Rotate the **atoms** of a small cell by θ in abTEM, simulate with tilt
+      τ_D, and compare with upright-simulate(R(−θ)τ_D) + rotate-pattern(θ). They should agree to within interpolation
+      error, using a supercell large enough that the rotated cell's periodic boundary does not matter (or a disordered
+      check). This test validates the whole convention end to end.
+- [ ] Exp preprocessing `flip` (none/ud/lr/transpose) with tests on asymmetric synthetic images.
+- [ ] θ as a BO dimension: bounds plumbing, cache key, checkpoint and resume, reporting. Test: on synthetic GT made
+      at a known (t, θ, τ_D), BO recovers θ within tolerance.
+- [ ] `scripts/calibrate/fit_rotation.py`: estimates θ0 by registering a zero-tilt simulation against the exp pattern on
+      an annulus outside the BF disk. Used to initialise or narrow the BO range.
+- [ ] Data path: start from the raw 128² Si TIFFs (centre + crop + flip only, no offline rotation). Compare (old)
+      offline-rotated files vs (new) raw + θ (fixed from the fit, and optimised in a range). Report best (t, θ, τ),
+      loss, and the re-fitted blur.
 
 ## Stage 5: Thickness via abTEM exit planes
 
@@ -312,20 +352,28 @@ Benchmark: synthetic GT (known answer) and Si A/B, 5+ trials each. Measure simul
 | Config layer (S2) | parity | parity | parity | parity | parity | parity | parity | parity | parity (deprecated) |
 | Commensurate scan (S3) | yes | yes | n/a | n/a | yes | yes | n/a | n/a | yes |
 | Blur in detector model (S3) | yes | yes | yes | yes | yes | yes (GT now blurred) | yes | yes | yes |
-| Rotation + flip (S4) | yes | yes | yes | yes | yes | yes (GT rotated too) | yes | tiles defined in exp frame | **unsupported** (zoom path resamples the GT) |
+| Rotation, fixed θ (S4) | yes | yes | yes | yes | yes | yes (GT through the same model) | yes | tiles in detector frame | **unsupported** (zoom path resamples the GT) |
+| Rotation as BO param (S4) | yes | yes | yes (4-D) | yes (4-D) | yes | yes | yes | yes | unsupported |
 | Exit planes 5a (S5) | yes | expected (verify ensemble averaging per plane) | yes | yes | yes | yes | yes | yes | yes |
 | All-thickness BO 5b (S5) | yes | expected | B1: yes · B2: yes | B1: needs t*(τ) tiles · B2: per-plane tiles | yes | yes | yes | yes | unsupported |
 
-## Decisions for review
+## Open questions (pending decision)
 
-1. Stage order: Stage 4 (rotation) before Stage 5 (exit planes)? They are independent once Stage 3 lands.
-2. Keep or retire the legacy zoom-GT path (STO38, GaO, HFO, simulated runners) after Stage 2? Re-running those on the
-   calibrated path needs vacuum references, which exist only for Si.
-3. Default scan mode after the Stage 3 benchmark: unit cells costs about 5× more probe positions than the 5×5 Å window
-   (or a coarser step).
-4. Detector blur default: σ = 1 px today; the vacuum-edge fit says 0.75 px (with offline-rotation blur included).
-   Re-fit after Stage 4 removes the offline rotation.
-5. Should θ (and possibly a sampling-scale factor) become BO parameters, or stay fixed calibrations?
-6. Fate of `archive/` outputs: strip in place (history keeps them), or move the archive to a separate branch?
-7. Which data files are canonical inputs vs intermediates (e.g. `260628_rot13_resized.tiff`, `pacbed_1_deadpix_rot_crop.tiff`
-   are already rotated/resized offline, so their geometry is unknown without the raw files).
+Q1. Sign of θ: positive = counter-clockwise as displayed with `imshow(origin='upper')` (same as `scipy.ndimage.rotate`)?
+Q2. Handedness of the existing Si data: decide the exp `flip` empirically (best loss over flip ∈ {none, transpose} with
+    θ optimised), start from the raw 128² files, and stop using the offline-rotated A/B files?
+Q3. Rotation → crop → resample as one combined interpolation (tested equal to the literal sequence), rather than three
+    successive interpolations?
+Q4. Symmetry range for θ: user-declared `rotation_symmetry_order` plus a warning, or auto-detect the beam-axis
+    rotation order from the CIF (spglib)?
+Q5. θ off by default (fixed from the calibration script), with optimisation opt-in?
+Q6. Commit granularity: test and implementation in one commit (green history), or a separate red-test commit first?
+Q7. Stage order: rotation (S4) before exit planes (S5)?
+Q8. Which legacy experiments carry forward to configs (STO28 broken, STO38, GaO, HFO, simulated)? Do raw (unrotated,
+    unresized) files exist for GaO (`260628_rot13_resized.tiff`) and HFO (`pacbed_1_deadpix_rot_crop.tiff`)?
+Q9. Scan default: switch to whole-unit-cell scanning if the S3 benchmark moves the best tilt by more than 0.5 mrad
+    (or a threshold you choose)?
+Q10. Blur default: re-fit σ from the raw-data vacuum after S4 and make that the default?
+Q11. Deletions: OK to delete the files verified broken or redundant, or should Dasol and Poompol sign off first?
+Q12. Archive: strip notebook outputs in place (history keeps the originals)?
+Q13. Data paths in configs: relative to the repo, with a `BOTT_DATA` env var for data that lives elsewhere?
