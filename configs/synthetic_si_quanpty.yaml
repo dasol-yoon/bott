@@ -1,0 +1,20 @@
+# Synthetic Si [110] PACBED simulated by quanpty (scripts/synthetic/make_quanpty_pacbed.py): crystal turned by
+# theta = 35 deg, detector-frame object tilt (1.2, -2.1) mrad, 32 x 32 window scan at 0.5 A, static potential,
+# resampled onto an 80 x 80 detector at 0.9974 mrad/px with the optical axis at (39.71, 39.47) px.
+# Truth: /home/cl2696/scratch/bott-data/synthetic/si110_q1/truth.json. Default plane: 199.7 A.
+extends: _base.yaml
+name: synthetic_si_quanpty
+experiment:
+  pattern: /home/cl2696/scratch/bott-data/synthetic/si110_q1/pacbed_199.7A.npy
+  vacuum: /home/cl2696/scratch/bott-data/synthetic/si110_q1/vacuum.npy
+  preprocess: {flip: none, dead_pixels: {method: none}, center: auto, crop: null}
+calibration:
+  inplane_rotation_deg: 35.0      # used when theta is fixed; freed below
+simulation:
+  thickness: {max_A: 260.0}
+bo:
+  params:
+    thickness_A: [20.0, 260.0]
+    tilt_y_mrad: [-6.0, 6.0]
+    tilt_x_mrad: [-6.0, 6.0]
+    inplane_rotation_deg: [0.0, 90.0]
