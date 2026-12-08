@@ -88,7 +88,7 @@ def main():
                "meas_params": {"path": str(out / "bott_4d.hdf5"), "key": "dp"},
                "tilt_params": {"tilt_type": "all", "init_tilts": [[0, 0]]}})
     p["model_params"]["detector_blur_std"] = None
-    p["model_params"]["update_params"]["probe_pos_shifts"]["lr"] = 0
+    p["model_params"]["update_params"]["probe_pos_shifts"] = {"start_iter": None, "lr": 0, "end_iter": None}
     p["recon_params"].update({"NITER": 200, "output_dir": str(out / "ptyrad"), "SAVE_ITERS": 50})
     p["hypertune_params"]["if_hypertune"] = False
     (out / "ptyrad_params.yaml").write_text(yaml.safe_dump(p, sort_keys=False, allow_unicode=True), encoding="utf-8")

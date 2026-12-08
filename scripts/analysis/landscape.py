@@ -46,21 +46,32 @@ def main():
     tx = np.linspace(a.tx[0], a.tx[1], int(a.tx[2]))
     k, n = (int(v) for v in a.shard.split("/"))
     t_stop = cfg["bo"]["params"]["thickness_A"][1]
+    dst = out.with_suffix("") if n == 1 else Path(str(out.with_suffix("")) + f".shard{k}of{n}")
+    dst = Path(str(dst) + ".npz")
+    dst.parent.mkdir(parents=True, exist_ok=True)
     loss, thick = None, None
+    if dst.exists():                                   # resume: keep finished points
+        old = np.load(dst, allow_pickle=True)
+        loss, thick = old["loss"], old["thickness"]
     pts = [(i, j) for i in range(len(ty)) for j in range(len(tx))][k::n]
+
+    def save():
+        np.savez(dst, loss=loss, thickness=thick, tilt_y=ty, tilt_x=tx, theta=theta, config=yaml.safe_dump(cfg))
+
     t0 = time.perf_counter()
     for c, (i, j) in enumerate(pts):
+        if loss is not None and not np.isnan(loss[i, j, 0]):
+            continue
         t, l = pr.loss_stack(ty[i], tx[j], theta, t_stop=t_stop)
         if loss is None:
             loss, thick = np.full((len(ty), len(tx), len(t)), np.nan), t
         loss[i, j] = l
         print(f"[{c + 1}/{len(pts)}] tilt ({ty[i]:+.2f}, {tx[j]:+.2f}) best t {t[np.argmin(l)]:.1f} A "
               f"loss {l.min():.4g}  {time.perf_counter() - t0:.0f}s", flush=True)
-    dst = out.with_suffix("") if n == 1 else Path(str(out.with_suffix("")) + f".shard{k}of{n}")
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(str(dst) + ".npz", loss=loss, thickness=thick, tilt_y=ty, tilt_x=tx, theta=theta,
-             config=yaml.safe_dump(cfg))
-    print(f"wrote {dst}.npz")
+        if (c + 1) % 5 == 0:
+            save()
+    save()
+    print(f"wrote {dst}")
 
 
 if __name__ == "__main__":

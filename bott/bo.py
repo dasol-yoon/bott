@@ -136,9 +136,11 @@ def run_bo(evaluate, names, bounds, objective: Objective, algo="EICF", trial=0, 
         if len(manual_init):
             X = torch.cat([torch.tensor(manual_init, dtype=dtype, device=dev).reshape(-1, dim), X], 0)
         imgs, infos, ts = [], [], []
-        for x in X.tolist():
+        for k, x in enumerate(X.tolist()):
             t0 = time.perf_counter(); img, info = evaluate(x); ts.append(time.perf_counter() - t0)
             imgs.append(img); infos.append(info)
+            log.info(f"[{algo} trial {trial}] initial {k + 1}/{X.shape[0]}: x={np.round(x, 3).tolist()} "
+                     f"sim {ts[-1]:.1f}s")
         images = torch.tensor(np.stack(imgs), dtype=dtype, device=dev)
         pl = objective.pixel_loss(images)
         yv = None
