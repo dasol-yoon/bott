@@ -121,39 +121,54 @@ def bf_disk(img, threshold=0.5, robust=True):
     return r, (float(cy), float(cx))
 
 
-def bf_disk_edge(img, n_rays=360, iterations=3):
-    """Radius [px] and centre (row, col) of the bright-field disk from its edge: least-squares circle through the
-    local half-maximum crossing of the edge along radial rays.
+def _circle_lsq(py, px):
+    """Algebraic least-squares circle through points: radius and centre (row, col)."""
+    A = np.c_[2 * py, 2 * px, np.ones(len(py))]
+    yc, xc, k = np.linalg.lstsq(A, py ** 2 + px ** 2, rcond=None)[0]
+    return float(np.sqrt(k + yc ** 2 + xc ** 2)), (float(yc), float(xc))
 
-    The crossing is taken halfway between the profile's own inside level (linear fit over 0.72-0.9 r, extrapolated to
-    the edge) and outside level (1.1-1.3 r), so a brightness gradient across the disk (dynamical contrast, tilt) does not move it, unlike the
-    threshold centroid of :func:`bf_disk`. This is the centre of choice for a specimen pattern.
+
+def bf_disk_edge(img, n_rays=360, iterations=3, step=0.1, smooth_px=0.5, return_info=False):
+    """Radius [px] and centre (row, col) of the bright-field disk from its edge: robust least-squares circle through
+    the steepest radial fall-off of the intensity along each of ``n_rays`` rays.
+
+    The disk edge is the aperture's sharp step; the steepest descent sits on it whatever the levels inside (dynamical
+    contrast, tilt) and outside (diffuse scattering), unlike the threshold centroid of :func:`bf_disk` or a
+    half-maximum crossing. Bright Kikuchi/Laue bands hugging part of the edge in strongly tilted patterns still move
+    some rays; those are dropped by iterated 3-MAD rejection of the circle residuals (floor 0.3 px). Each pass
+    searches 0.8-1.2 r about the previous circle, starting from the 0.5-threshold disk. ``return_info`` adds the
+    fraction of rays kept. This is the centre of choice for a specimen pattern.
     """
     img = np.asarray(img, dtype=float)
-    r, c = bf_disk(img, 0.2, True)                 # low threshold: a coarse start that keeps the dim side
+    r, c = bf_disk(img, 0.5, True)
     ang = np.linspace(0, 2 * np.pi, n_rays, endpoint=False)
+    keep = np.ones(0, bool)
     for _ in range(iterations):
-        rs = np.linspace(0.7 * r, 1.35 * r, int(16 * r))
+        rs = np.arange(0.8 * r, 1.2 * r, step)
         y = c[0] + np.outer(np.sin(ang), rs)
         x = c[1] + np.outer(np.cos(ang), rs)
-        v = ndimage.map_coordinates(img, [y.ravel(), x.ravel()], order=1, mode="nearest").reshape(y.shape)
-        m_in = (rs > 0.72 * r) & (rs < 0.9 * r)
-        Ain = np.c_[np.ones(m_in.sum()), rs[m_in] - r]
-        coef = np.linalg.lstsq(Ain, v[:, m_in].T, rcond=None)[0]             # inside level, linear, at rs = r
-        outside = np.median(v[:, (rs > 1.1 * r) & (rs < 1.3 * r)], 1)
-        half = 0.5 * (coef[0] + outside)[:, None]
-        band = (rs > 0.85 * r) & (rs < 1.15 * r)
-        above = (v >= half) & band
-        idx = np.where(above.any(1), band.size - 1 - np.argmax(above[:, ::-1], 1), -1)   # last point above half
-        ok = (idx > 0) & (idx < len(rs) - 1)
-        i = idx[ok]
-        v0, v1 = v[ok, i], v[ok, i + 1]
-        f = np.clip((v0 - half[ok, 0]) / np.where(v0 != v1, v0 - v1, 1), 0, 1)
-        re = rs[i] + f * (rs[1] - rs[0])
-        py, px = c[0] + re * np.sin(ang[ok]), c[1] + re * np.cos(ang[ok])
-        A = np.c_[2 * py, 2 * px, np.ones(len(py))]
-        yc, xc, k = np.linalg.lstsq(A, py ** 2 + px ** 2, rcond=None)[0]
-        r, c = float(np.sqrt(k + yc ** 2 + xc ** 2)), (float(yc), float(xc))
+        v = ndimage.map_coordinates(img, [y.ravel(), x.ravel()], order=3, mode="nearest").reshape(y.shape)
+        g = ndimage.gaussian_filter1d(v, smooth_px / step, axis=1, order=1)
+        i = np.argmin(g, 1)                                                  # steepest descent along the ray
+        ok = (i > 0) & (i < len(rs) - 1)
+        a, i = np.nonzero(ok)[0], i[ok]
+        gm, g0, gp = g[a, i - 1], g[a, i], g[a, i + 1]
+        den = gm - 2 * g0 + gp
+        d = np.clip(np.where(den != 0, 0.5 * (gm - gp) / np.where(den != 0, den, 1), 0), -1, 1)   # parabola vertex
+        re = rs[i] + d * step
+        py, px = c[0] + re * np.sin(ang[a]), c[1] + re * np.cos(ang[a])
+        keep = np.ones(len(py), bool)
+        for _ in range(10):
+            r_new, c_new = _circle_lsq(py[keep], px[keep])
+            res = np.hypot(py - c_new[0], px - c_new[1]) - r_new
+            mad = 1.4826 * np.median(np.abs(res[keep] - np.median(res[keep])))
+            new = np.abs(res) < max(3 * mad, 0.3)
+            if (new == keep).all() or new.sum() < 0.25 * n_rays:
+                break
+            keep = new
+        r, c = r_new, c_new
+    if return_info:
+        return r, c, {"kept_fraction": float(keep.sum() / n_rays)}
     return r, c
 
 

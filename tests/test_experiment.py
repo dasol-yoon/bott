@@ -82,6 +82,21 @@ def test_bf_edge_centre_unbiased_by_interior_contrast():
     assert abs(bf_disk(img)[1][1] - c0[1]) > 1.0                       # the threshold centroid is pulled by pixels
 
 
+def test_bf_edge_ignores_bright_scattering_hugging_one_side():
+    """Strongly tilted specimens (Si 1818-1822) put bright Kikuchi/Laue bands right outside half the disk; the old
+    half-maximum crossing followed them outward (R 30 -> 40, centre off by 10 px)."""
+    from scipy.ndimage import gaussian_filter
+    from bott.experiment import bf_disk_edge
+    c0 = (62.66, 63.78)
+    y, x = np.mgrid[:128, :128]
+    rr, ph = np.hypot(y - c0[0], x - c0[1]), np.arctan2(y - c0[0], x - c0[1])
+    halo = 0.7 * np.exp(-np.clip(rr - 30, 0, None) / 9) * (rr > 30) * np.clip(-np.sin(ph), 0, 1) ** 0.5   # top half
+    halo = gaussian_filter(halo * (1 + 0.4 * np.cos(9 * ph)), 1.0)
+    img = aa_disk(128, 30.0, c0) + halo + 0.02
+    r, c = bf_disk_edge(img)
+    assert r == pytest.approx(30.0, abs=0.3) and c == pytest.approx(c0, abs=0.3)
+
+
 def test_center_auto_uses_pattern_disk_and_vacuum_keeps_its_own(tmp_path):
     from bott.config import DEFAULTS, deep_merge
     np.save(tmp_path / "p.npy", aa_disk(128, 30.0, (62.76, 63.79)))
