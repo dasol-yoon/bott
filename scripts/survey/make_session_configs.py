@@ -37,12 +37,15 @@ def main():
     ap.add_argument("--results", required=True)
     ap.add_argument("--match", default="300kv_30mrad_300mm_14.5Mx_df10")
     ap.add_argument("--algo", default="TS")
-    ap.add_argument("--max-iter", type=int, default=60)
+    ap.add_argument("--max-iter", type=int, default=100)
+    ap.add_argument("--n-init", type=int, default=12)
+    ap.add_argument("--trial", type=int, default=1, help="trial index in the job list (results sit side by side per trial)")
     ap.add_argument("--thickness", type=float, nargs=2, default=[20.0, 600.0])
     ap.add_argument("--every", type=int, default=2,
                     help="keep every n-th exit plane: 2 halves GPU memory and time at 600 A (fits a 20 GB MIG slice) "
                          "and left the Si 1758 optimum and its loss unchanged")
-    ap.add_argument("--tilt", type=float, default=8.0)
+    ap.add_argument("--tilt", type=float, default=17.0,
+                    help="tilt bound (mrad); abTEM tilts the Fresnel propagator, valid to about 1 degree (17.5 mrad)")
     ap.add_argument("--theta", type=float, nargs=2, default=[84.0, 104.0])
     ap.add_argument("--list-from", help="read file names from this text file instead of listing --data-dir")
     a = ap.parse_args()
@@ -69,7 +72,7 @@ def main():
                            "vacuum": {"path": f"{a.data_dir}/{near[1]}"},
                            "dose": {"time": hhmm(t), "references": refs}},
             "simulation": {"thickness": {"max_A": float(a.thickness[1]), "every_n_slices": a.every}},
-            "bo": {"algo": a.algo, "thickness_mode": "profile", "max_iter": a.max_iter,
+            "bo": {"algo": a.algo, "thickness_mode": "profile", "max_iter": a.max_iter, "n_init": a.n_init,
                    "params": {"thickness_A": list(a.thickness), "tilt_y_mrad": [-a.tilt, a.tilt],
                               "tilt_x_mrad": [-a.tilt, a.tilt], "inplane_rotation_deg": list(a.theta)}},
             "output": {"dir": a.results, "save_patterns": True},
@@ -77,7 +80,7 @@ def main():
         f = out / f"{t}.yaml"
         f.write_text(f"# Session survey: data set {n}; shape vacuum {near[1]}.\n"
                      + yaml.safe_dump(cfg, sort_keys=False))
-        lines.append(f"-m bott.cli run --config {f} --set bo.trial=0")
+        lines.append(f"-m bott.cli run --config {f} --set bo.trial={a.trial}")
     (out / "joblist.txt").write_text("\n".join(lines) + "\n")
     print(f"{len(data)} data sets, {len(vac)} vacuum references -> {out}")
 

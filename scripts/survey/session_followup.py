@@ -20,13 +20,16 @@ import torch
 import yaml
 
 
-def collect(results):
+def collect(results, trial=1):
     rows = []
-    for f in sorted(Path(results).glob("s*/*/*/trial_0.pt")):
+    for f in sorted(Path(results).glob(f"s*/*/*/trial_{trial}.pt")):
         r = torch.load(f, weights_only=False)
         res, meta = r["result"], r["meta"]
         b = res.best()
         cfg = meta["config"]
+        bounds = dict(zip(meta["names"], np.asarray(meta["bounds"], float).reshape(len(meta["names"]), 2).tolist()))
+        at_bound = [k for k in ("tilt_y_mrad", "tilt_x_mrad", "inplane_rotation_deg") if k in bounds
+                    and min(abs(float(b[k]) - bounds[k][0]), abs(float(b[k]) - bounds[k][1])) < 0.02 * (bounds[k][1] - bounds[k][0])]
         info = meta.get("exp_info", {})
         rows.append({
             "name": cfg["name"], "time": cfg["name"][1:3] + ":" + cfg["name"][3:5],
@@ -36,7 +39,7 @@ def collect(results):
             "inplane_rotation_deg": float(b.get("inplane_rotation_deg", meta["theta0"])),
             "loss": float(b["pixel_loss"]), "t_max_A": float(meta["t_range"][1]),
             "dose_scale": float(info.get("dose", {}).get("dose_scale", 1.0)),
-            "checkpoint": str(f),
+            "at_bound": at_bound, "trial": trial, "checkpoint": str(f),
         })
     return rows
 
@@ -46,7 +49,7 @@ def cmd_ptyrad(a):
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     paths = []
-    for r in collect(a.results):
+    for r in collect(a.results, a.trial):
         p = yaml.safe_load(yaml.safe_dump(base))
         p["init_params"]["meas_params"]["path"] = r["pattern"]
         p["init_params"]["tilt_params"] = {"tilt_type": "all",
@@ -82,7 +85,7 @@ def ptyrad_results(d):
 def cmd_summary(a):
     sys.path.insert(0, str(Path(__file__).parents[1] / "analysis"))
     from _style import SERIES, TEXT2, plt, setup
-    rows = collect(a.results)
+    rows = collect(a.results, a.trial)
     pty = ptyrad_results(a.ptyrad_dir) if a.ptyrad_dir else {}
     for r in rows:
         r["ptyrad"] = pty.get(r["name"])
@@ -96,6 +99,8 @@ def cmd_summary(a):
              f"{r['inplane_rotation_deg']:7.2f} {r['loss']:7.3f} {r['dose_scale']:6.3f} {r['n_eval']:5d}")
         if r["thickness_A"] > r["t_max_A"] - 5:
             s += "  t AT UPPER BOUND"
+        if r["at_bound"]:
+            s += "  AT BOUND: " + ",".join(r["at_bound"])
         p = r["ptyrad"]
         if p:
             s += (f"   {p['theta_004_deg']:6.2f} {p['thickness_fwhm_A']:5.0f}  "
@@ -140,11 +145,13 @@ def main():
     p.add_argument("--template", required=True)
     p.add_argument("--out-dir", required=True)
     p.add_argument("--niter", type=int, default=100)
+    p.add_argument("--trial", type=int, default=1)
     s = sub.add_parser("summary")
     s.add_argument("--results", required=True)
     s.add_argument("--ptyrad-dir")
     s.add_argument("--out")
     s.add_argument("--json")
+    s.add_argument("--trial", type=int, default=1)
     s.add_argument("--title", default="Session survey: BOTT estimates against acquisition time")
     a = ap.parse_args()
     {"ptyrad": cmd_ptyrad, "summary": cmd_summary}[a.cmd](a)

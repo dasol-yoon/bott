@@ -26,17 +26,18 @@ simulation:
 bo:
   algo: TS
   thickness_mode: profile
-  max_iter: 60
+  max_iter: 100
+  n_init: 12
   params:
     thickness_A:
     - 20.0
     - 600.0
     tilt_y_mrad:
-    - -8.0
-    - 8.0
+    - -17.0
+    - 17.0
     tilt_x_mrad:
-    - -8.0
-    - 8.0
+    - -17.0
+    - 17.0
     inplane_rotation_deg:
     - 84.0
     - 104.0
