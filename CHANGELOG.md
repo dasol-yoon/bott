@@ -17,6 +17,14 @@ All notable changes to this project will be documented in this file.
 - `ExpData.full_pattern` / `full_center_px` hold the uncropped pattern.
 - Benchmark `scripts/bench/simulator_si.py`; validation `scripts/calibrate/laue_validation.py` and
   `scripts/analysis/session_zone_axis.py`; schematic `scripts/analysis/laue_schematic.py`.
+- Survey tooling: `scripts/slurm/bott_pool.sub` work-pool worker (atomic `mkdir` claim; `POOL_CONDA` /
+  `POOL_PREFIX` reuse it for PtyRAD). `session_followup.py summary` merges several passes, keeping the lowest loss
+  per set and skipping unfinished runs. `ptyrad` sizes the object depth to the BOTT thickness (`--layers-auto`),
+  reads the scan step from each file and skips sets coarser than 1 A (`--max-step-A`).
+- Quality-check figures `scripts/analysis/session_pacbed_fits.py` (exp / sim / residual per set) and
+  `ptyrad_session_sections.py` (depth sum, xz / yz sections, lean, FWHM, theta004).
+- Session 2026-09-09 surveyed in three passes (base; wide tilt for sets that stopped at +-17 mrad; t <= 1000 A for
+  six thick sets). 1841, 1842 and 1844 were scanned at 4 A over 607 A, not 0.5 A.
 
 ## 2026.12.08 (chl-dev refactor, branches chl-dev-s0 ... chl-dev-s6)
 - One convention everywhere (quanpty / PtyRAD): `(ky, kx)` patterns, PtyRAD object tilt `(tilt_y, tilt_x)`,
