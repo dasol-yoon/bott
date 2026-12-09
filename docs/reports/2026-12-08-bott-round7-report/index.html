@@ -74,12 +74,12 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <li>All 29 specimen datasets scanned at 0.5 Å in the 2026-09-09 Si folder are fitted, and every one is reconstructed with PtyRAD at the BOTT tilt.</li>
 <li>Where PtyRAD's object is deep enough, its columns are straight and its thickness is within 0.96–1.23× of BOTT (median 1.07).</li>
 <li>Three datasets in the folder were scanned at 4 Å, not 0.5 Å. They are renamed and excluded from the whole pipeline.</li>
-<li>Round 8 is planned at the end of this report and in <code>PLAN.md</code>.</li>
+<li>Round 8 (initial guesses and analysis methods) and round 9 (re-runs) are planned at the end of this report and in <code>PLAN.md</code>.</li>
 </ul>
 </div>
 <p class="meta">Report for review · 2026-12-08 · branch <code>chl-dev-s7-fastsim</code> (on top of <code>chl-dev-s6-cleanup</code>; pushed to <code>origin</code> as asked, not merged) · source of truth: <code>docs/reports/2026-12-08-bott-round7-report/</code> on that branch · previous round: the refactor report</p>
 </header>
-<nav class="scroll"><a href="#results">Results</a><a href="#data">Datasets</a><a href="#survey">Session survey</a><a href="#ptyrad">PtyRAD check</a><a href="#laue">Laue circles</a><a href="#symmetry">2-fold symmetry</a><a href="#init">Tilt initialisation</a><a href="#bfdisk">BF-disk fix</a><a href="#bench">Simulator benchmark</a><a href="#impl">Implementation</a><a href="#intensity">Intensity calibration</a><a href="#matrix">Compatibility</a><a href="#calls">Judgement calls</a><a href="#round8">Round 8</a><a href="#open">Open questions</a></nav>
+<nav class="scroll"><a href="#results">Results</a><a href="#data">Datasets</a><a href="#survey">Session survey</a><a href="#ptyrad">PtyRAD check</a><a href="#laue">Laue circles</a><a href="#symmetry">2-fold symmetry</a><a href="#init">Tilt initialisation</a><a href="#bfdisk">BF-disk fix</a><a href="#bench">Simulator benchmark</a><a href="#impl">Implementation</a><a href="#intensity">Intensity calibration</a><a href="#matrix">Compatibility</a><a href="#calls">Judgement calls</a><a href="#round8">Rounds 8–9</a><a href="#open">Open questions</a></nav>
 
 <section id="results">
 <h2>Results at a glance</h2>
@@ -139,7 +139,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <li><b>Loss by region.</b> 0.5–0.9 for every dataset up to 18:48 (107–396 Å), and 1.3–1.7 for every dataset after 18:55 (403–737 Å), with 2.2 for 1857.
 <ul class="t">
 <li>Part of this is the static model: the simulation is too bright inside the BF disk and too dark outside, which is the signature of the missing thermal diffuse scattering (see <a href="#intensity">intensity calibration</a>).</li>
-<li>Thickness is not the whole story: 1907 and 1908 (403–419 Å) sit at 1.44 while 1822 (396 Å) is at 0.80. A round-8 item.</li>
+<li>Thickness is not the whole story: 1907 and 1908 (403–419 Å) sit at 1.44 while 1822 (396 Å) is at 0.80. A round-9 item, after the re-fit.</li>
 </ul></li>
 </ul>
 <figure><img src="figures/session_pacbed_fits.png" alt="Grid of 29 datasets, each with three panels: the experimental PACBED, the BOTT simulation at the fitted parameters, and their difference."><figcaption>Quality check of every fit: experimental PACBED (80×80 crop, log scale), BOTT simulation at the fitted thickness, tilt and θ on the same scale, and (sim − exp)/max(exp) on ±0.1 (red: simulation brighter). Red titles flag a non-base pass, a parameter at a bound, or |tilt| &gt; 17.5 mrad.</figcaption></figure>
@@ -176,8 +176,8 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 </ul>
 <h3>Thickness</h3>
 <ul class="t">
-<li><b>15 of 29 reconstructions hit the object depth.</b> Their FWHM equals the depth (1810–1819, 1835, 1837, 1846–1848, 1907–1910), so the depth wrapped and the PtyRAD thickness is only a lower bound. Many datasets were taken in thicker regions than the 30-slice (300 Å) object of the first batch allowed. Round 8 reconstructs every dataset with enough slices.</li>
-<li><b>Where the depth is sufficient</b> (1758–1808, 1820, 1822, 1858–1905): PtyRAD is 0.96–1.23× BOTT (median 1.07, 12 datasets). This gap is a round-8 item.</li>
+<li><b>15 of 29 reconstructions hit the object depth.</b> Their FWHM equals the depth (1810–1819, 1835, 1837, 1846–1848, 1907–1910), so the depth wrapped and the PtyRAD thickness is only a lower bound. Many datasets were taken in thicker regions than the 30-slice (300 Å) object of the first batch allowed. Round 8 sets the depth-sizing rule; round 9 reconstructs every dataset with enough slices.</li>
+<li><b>Where the depth is sufficient</b> (1758–1808, 1820, 1822, 1858–1905): PtyRAD is 0.96–1.23× BOTT (median 1.07, 12 datasets). Round 8 builds the tools to separate its causes; round 9 measures it on every dataset.</li>
 <li><b>1857</b>: PtyRAD gives 740 Å in a 1000 Å object, while BOTT sits at its 1000 Å bound.
 <ul>
 <li>BOTT never searched above 1000 Å for 1857: the base pass ran to 600 Å and the thick pass to 1000 Å, and it ended at 998.5 Å.</li>
@@ -427,7 +427,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <li>The probe current drifts by about 2.4% over the session; the dose interpolation absorbs it.</li>
 <li>A further ×0.97–0.98 on the model intensity drops the loss by a third, although the total model/data ratio in the crop is already 1.012.</li>
 <li>So the static model misallocates intensity between the disk and the outside: most likely the missing thermal diffuse scattering, and electrons scattered outside the detector.</li>
-<li>A free intensity scale in BO, or a phonon refinement, would address it. Both are round-8 items under the thickness gap.</li>
+<li>A free intensity scale in BO, or a phonon refinement, would address it. Both are round-8 items under the thickness-gap methods.</li>
 </ul>
 </section>
 
@@ -474,25 +474,53 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 </section>
 
 <section id="round8">
-<h2>Round 8</h2>
+<h2>Rounds 8 and 9</h2>
 <p>Also in <code>PLAN.md</code>. Each item: a failing test or a measurement first, then the change.</p>
+<ul class="t">
+<li><b>Round 8</b> improves the initial guesses of tilt and thickness and the analysis methods. Runs stay small.</li>
+<li><b>Round 9</b> does the session-wide re-runs and applies the refined analysis.</li>
+</ul>
+
+<h3>Round 8: initial guesses and analysis methods</h3>
+<p>Methods are tested on synthetic and frozen-phonon patterns, and on six validation datasets that cover the round-7 failure modes:</p>
+<div class="scroll"><table>
+<thead><tr><th>Dataset</th><th>Why it is in the subset</th></tr></thead>
+<tbody>
+<tr><td>1758</td><td>Thin (223 Å) and passes every check: the control.</td></tr>
+<tr><td>1816</td><td>Wide tilt (−25 mrad), outside the ±17 mrad fallback.</td></tr>
+<tr><td>1835</td><td>2-fold estimate rejected by the gate, yet right to 0.3 mrad.</td></tr>
+<tr><td>1857</td><td>BOTT at the 1000 Å bound; the PtyRAD FWHM reaches the top surface.</td></tr>
+<tr><td>1858</td><td>Thick (737 Å), loss 1.7; the PtyRAD FWHM reaches the top surface.</td></tr>
+<tr><td>1910</td><td>503 Å; lean readout −2.7 mrad with no visible lean.</td></tr>
+</tbody></table></div>
+<p><b>Tilt initial guess</b></p>
 <ol class="t">
-<li><b>PtyRAD with enough depth for every dataset.</b> 25 of 29 reconstructions have a thickness FWHM that reaches the object top or bottom (15 of them span the full depth). Size the object with a larger margin, or grow it until the FWHM ends at least 2 slices inside both surfaces, and rerun those 25. For 1857–1903, where the FWHM reaches the entrance surface, first check the depth origin and slice padding. PtyRAD then judges each BOTT fit: a sharp depth sum and straight columns for the tilt, MEP for the thickness.</li>
-<li><b>The BOTT / PtyRAD thickness gap.</b> 0.96–1.23× (median 1.07) where the depth is sufficient. Separate the FWHM definition and depth resolution, electrons scattered outside the detector, and thermal diffuse scattering (frozen phonons in the cupy engine, a free intensity scale in BO).</li>
-<li><b>The zone-axis spot inside the BF disk.</b> (a) Use it as a tilt initialisation and compare it with the 2-fold symmetry centre. (b) Measure how its contrast depends on thickness and crystal structure.</li>
-<li><b>Window mode.</b> Find the best window parameters on the session datasets and compare loss, optimum and speed with the exact cupy engine.</li>
-<li><b>Integrated BF intensity against thickness.</b> Track the relative integrated BF-disk intensity in simulation (one multislice gives the whole curve) and in experiment. At small tilts it should fall with thickness and could give a cheap thickness initial guess.</li>
-<li><b>Large tilts.</b> With ±50 mrad bounds, measure the paraxial propagator error at 20–50 mrad, and extend the symmetry search (now ±40 mrad) to the same range.</li>
+<li><b>The zone-axis spot inside the BF disk.</b> (a) Use it as a tilt initialisation and compare it with the 2-fold symmetry centre: accuracy against the round-7 BOTT tilts, and how often each is available. (b) Measure how its contrast depends on thickness and crystal structure.</li>
 <li><b>Symmetry estimator robustness.</b> Noise-free synthetic patterns with strong excess lines can pull it to a wrong centre. Weight the BF-disk interior or mask the dark field, and test on the frozen-phonon set.</li>
-<li><b>Region-dependent loss.</b> Every dataset after 18:55 has loss 1.3–1.7, and thickness alone does not explain it.</li>
+<li><b>The acceptance gate.</b> It rejected 1835, whose estimate matches BOTT to 0.3 mrad, and accepted 1804–1808, whose estimates are 2.5–3.4 mrad off. Re-derive it (prominence, z, edge distance) against the round-7 BOTT tilts.</li>
+<li><b>Large tilts.</b> With ±50 mrad bounds, measure the paraxial propagator error at 20–50 mrad, and extend the symmetry search (now ±40 mrad) to the same range.</li>
+</ol>
+<p><b>Thickness initial guess</b></p>
+<ol class="t" start="5">
+<li><b>Integrated BF intensity against thickness.</b> Track the relative integrated BF-disk intensity in simulation (one multislice gives the whole curve) and in experiment. At small tilts it should fall with thickness. It could give a cheap thickness guess and a data-driven t<sub>max</sub> (1857 never searched above 1000 Å).</li>
+</ol>
+<p><b>Analysis methods</b></p>
+<ol class="t" start="6">
+<li><b>PtyRAD depth sizing.</b> A rule that sizes the object from the thickness guess and grows it until the FWHM ends at least 2 slices inside both surfaces. On 1857–1903 the FWHM reaches the entrance surface, so check the depth origin and slice padding first. Prove the rule on the validation subset.</li>
 <li><b>PtyRAD readouts.</b> Make the lean readout robust on thick objects (1901, 1910). Fix the 004 angle readout (fails on 17 of 29): it picks the (3 −3 1) reflection, which falls in the same ±8% ring. Take the larger-d peak, or check the 004 / 220 angle.</li>
-<li><b>Follow-ups.</b>
-<ul>
-<li>1744: PtyRAD ≥ 240 Å against BOTT 108 Å.</li>
-<li>1857: BOTT refit with t<sub>max</sub> above 1000 Å, since it never searched higher; PtyRAD ≥ 740 Å.</li>
-<li>1835: the gate rejected its 2-fold estimate, yet the estimate matches BOTT to 0.3 mrad. Revisit the gate.</li>
-<li>The A100 is slower than the RTX 5000 Ada.</li>
-</ul></li>
+<li><b>Thickness-gap methods.</b> Build the tools that separate the causes of the 0.96–1.23× gap: the FWHM definition and depth resolution (on simulated objects of known thickness), electrons scattered outside the detector, and thermal diffuse scattering (frozen phonons in the cupy engine, a free intensity scale in BO). Test on the validation subset.</li>
+<li><b>Window mode.</b> Find the best window parameters on the validation subset and compare loss, optimum and speed with the exact cupy engine. Round 9 uses whichever engine wins.</li>
+</ol>
+
+<h3>Round 9: re-runs with the round-8 methods</h3>
+<ol class="t" start="0">
+<li><b>Before the re-runs.</b> Profile the A100 against the RTX 5000 Ada (the A100 was slower in round 7) and size the work-pool split, at most 20 GPU jobs on altas.</li>
+<li><b>BOTT re-fit of all 29 test datasets</b> with the round-8 tilt and thickness initialisation, ±50 mrad bounds, t<sub>max</sub> from the thickness guess, and the engine chosen in round 8. Compare every fit with round 7.</li>
+<li><b>PtyRAD re-run</b> at the new BOTT tilts with the round-8 depth sizing: at least the 25 flagged datasets, all 29 if the BOTT tilts move.</li>
+<li><b>Apply the refined analysis.</b> The round-8 readouts and the re-run check on every reconstruction. Any dataset still flagged gets one more BOTT refit or PtyRAD run, with the reason recorded.</li>
+<li><b>The BOTT / PtyRAD thickness gap across the session</b>, now that every PtyRAD thickness is contained, with the round-8 tools.</li>
+<li><b>Region-dependent loss.</b> Every dataset after 18:55 has loss 1.3–1.7, against 0.5–0.9 before, and thickness alone does not explain it. Check whether it survives the re-fit.</li>
+<li><b>Open cases from round 7.</b> 1744 (PtyRAD ≥ 240 Å against BOTT 108 Å) and 1857 (BOTT at the 1000 Å bound, PtyRAD ≥ 740 Å) are settled by items 1–3; report each explicitly.</li>
 </ol>
 </section>
 
@@ -501,7 +529,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <ul class="t">
 <li>The θ offset between BOTT and PtyRAD (0.4–1.0°) is attributed to the scan rotation between the scan and diffraction frames. A measured scan-rotation calibration would confirm it.</li>
 <li>The configs of the 4 Å datasets wait in <code>archive/pending_removal/</code> for sign-off before deletion (Q11).</li>
-<li>Nothing blocks round 8.</li>
+<li>Nothing blocks round 8. Round 9 waits for the round-8 methods.</li>
 </ul>
 </section>
 

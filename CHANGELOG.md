@@ -29,7 +29,7 @@ All notable changes to this project will be documented in this file.
   datasets at 0.5 A, all reconstructed with PtyRAD at the BOTT tilt.
 - `make_session_configs.py`: tilt bounds and fallback default to +-50 mrad (abTEM's ~1 degree paraxial warning is
   not a cap).
-- Schematic of the 2-fold symmetry estimate, `scripts/analysis/symmetry_schematic.py`. Round 8 plan in `PLAN.md`.
+- Schematic of the 2-fold symmetry estimate, `scripts/analysis/symmetry_schematic.py`. Round 8 (initial guesses, analysis methods) and round 9 (re-runs) plans in `PLAN.md`.
 
 ## 2026.12.08 (chl-dev refactor, branches chl-dev-s0 ... chl-dev-s6)
 - One convention everywhere (quanpty / PtyRAD): `(ky, kx)` patterns, PtyRAD object tilt `(tilt_y, tilt_x)`,
