@@ -30,6 +30,8 @@ def main():
     ap.add_argument("--half", type=float, default=3.0)
     ap.add_argument("--n", type=int, default=9)
     ap.add_argument("--radius", type=float, default=45.0)
+    ap.add_argument("--absolute", action="store_true",
+                    help="compare intensities relative to the incident probe (as BOTT's vacuum calibration), not sum-normalised")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     from bf_thickness_curves import simulate
@@ -49,12 +51,13 @@ def main():
     print(f"static grid {len(grid)} tilts x {len(spt)} planes in {time.time() - t0:.0f} s", flush=True)
     yy, xx = np.indices(S.shape[-2:])
     m = np.hypot(yy - 64.0, xx - 64.0) * 1.0224 <= a.radius
-    Sn = S[..., m] / S[..., m].sum(-1, keepdims=True)                    # (tilts, planes, pixels)
-    res = {"truth": truth.tolist(), "dir_mag": meta["tilts"][a.tilt_index][:2], "grid_offsets": off.tolist(),
+    # sum-normalised (shape only) or relative to the incident probe of the same tilt (plane 0: absolute, as BOTT)
+    Sn = S[..., m] / (S[:, :1, m].sum(-1, keepdims=True) if a.absolute else S[..., m].sum(-1, keepdims=True))
+    res = {"absolute": a.absolute, "truth": truth.tolist(), "dir_mag": meta["tilts"][a.tilt_index][:2], "grid_offsets": off.tolist(),
            "targets": []}
     for tA in a.thickness:
         k = int(np.argmin(abs(pt - tA)))
-        T = P[k][m] / P[k][m].sum()
+        T = P[k][m] / (P[0][m].sum() if a.absolute else P[k][m].sum())
         L = ((Sn - T) ** 2).sum(-1)                                        # (tilts, planes)
         best_plane = L.argmin(1)
         Lmin = L.min(1).reshape(a.n, a.n)
