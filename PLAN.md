@@ -468,13 +468,13 @@ not tested. The legacy `ndimage.zoom` GT path is removed in Stage 3.
 | R7-5 | Test set of 2026-09-09 | The 29 specimen datasets at 0.5 A: they are the ones PtyRAD can cross-check |
 | R7-6 | In-plane angle | One single-crystal specimen: theta is constant over the session (BOTT 93.8-95.0 deg). PtyRAD's 004 angle is 0.4-1.0 deg lower where it works, probably the small scan rotation between the scan and diffraction frames |
 
-## Round 8 (planned): initial guesses and analysis methods
+## Round 8 (in progress, branch chl-dev-s8-init): initial guesses and efficient settings
 
-Goal: better starting points for tilt and thickness, and analysis tools that can be trusted, before any session-wide
-re-run. Each item: failing test or a measurement first, then the change; numbers in the round-8 report.
+Goal (user, 2026-12-09): find good initialisation methods and efficient settings. Runs stay targeted: methods are
+tested on synthetic / frozen-phonon patterns and on a validation subset; the session-wide re-runs are round 9.
+Each item: failing test or a measurement first, then the change; numbers in the round-8 report.
 
-Runs stay small. Methods are tested on synthetic / frozen-phonon patterns and on a fixed validation subset of six
-datasets, chosen to cover the round-7 failure modes:
+Validation subset (failure modes of round 7):
 
 | Dataset | Why it is in the subset |
 |---|---|
@@ -487,39 +487,45 @@ datasets, chosen to cover the round-7 failure modes:
 
 ### Tilt initial guess
 
-1. **The zone-axis spot inside the BF disk.** The PACBED residuals show a spot that follows the zone axis. (a) Use it
-   as a tilt initialisation and compare it with the 2-fold symmetry centre (accuracy against the round-7 BOTT tilts,
-   and how often each is available). (b) Measure how its contrast depends on thickness and crystal structure.
-2. **Symmetry estimator robustness.** On noise-free synthetic patterns with strong excess lines it can lock onto a
-   wrong centre (the dark-field segments are bounded by disks about O, not c). Weight the BF-disk interior, or mask
-   the dark field, and test on the frozen-phonon set.
-3. **The acceptance gate.** It rejected 1835, whose estimate matches BOTT to 0.3 mrad, and accepted 1804-1808, where
-   the estimate is 2.5-3.4 mrad off. Re-derive the gate (prominence, z, edge distance) against the round-7 BOTT tilts.
-4. **Large tilts.** With +-50 mrad bounds, measure the error of the paraxial tilted propagator against a reference at
-   20-50 mrad, and extend the symmetry search (now +-40 mrad) to the same range.
+1. **Overlay first.** On the (sim - exp) difference maps of all 29 datasets, mark the BOTT tilt and the 2-fold
+   symmetry estimate, and see how both track the red (sim brighter) spot inside the BF disk.
+2. **The zone-axis spot.** If it tracks the zone axis: (a) a detector for it in the experimental pattern alone, as a
+   tilt initialisation, compared with the 2-fold centre; (b) how its contrast depends on thickness and tilt
+   (frozen-phonon curves of item 5).
+3. **BF / DF split.** The convergence angle splits the pattern into the BF disk and the dark field. The 2-fold method
+   works on the BF interior. For large mistilts, where the zone axis falls outside the BF disk, do the complement:
+   mask the BF disk and use the DF Kikuchi pattern, either with the same 2-fold autocorrelation or with line
+   detection of the Kikuchi bands and their crossing (the zone axis). Validate on the wide-tilt datasets (1744,
+   1814-1822, 1846-1848) against the round-7 BOTT tilts, and on frozen-phonon patterns at 20-40 mrad.
+4. **Gate and robustness.** Re-derive the acceptance gate (1835 rejected though right; 1804-1808 accepted though
+   2.5-3.4 mrad off) and the 2-fold robustness to strong excess lines; combine BF and DF estimates.
+5. **Large tilts.** +-50 mrad bounds: measure the paraxial tilted-propagator error at 20-50 mrad against a reference.
 
 ### Thickness initial guess
 
-5. **Integrated BF intensity against thickness.** Track the relative integrated BF-disk intensity in simulation (one
-   multislice gives the whole curve) and in experiment. For small tilts it should fall with thickness and could give
-   a cheap thickness initial guess and a data-driven t_max (1857 never searched above 1000 A).
+6. **Integrated BF intensity against thickness.** I_BF(t) / I_vacuum at tilts 0, 5, 10, 15, 20, 25 mrad (plus 30
+   and 40, and a second tilt direction at 10 and 20, for the estimators), static and with frozen phonons (20
+   configurations, sigma 0.1 A, every exit plane to 1200 A): is it a usable thickness guess, and in which tilt
+   regime? Compare the experimental I_BF / I_vacuum (dose-interpolated vacuum) with the round-7 BOTT thickness.
+   It also sets a data-driven t_max (1857 never searched above 1000 A).
 
-### Analysis methods
+### PtyRAD initialisation (PtyRAD is the arbiter of BOTT, so its reconstructions must be trusted first)
 
-6. **PtyRAD depth sizing.** A rule that sizes the object from the thickness guess and grows it until the FWHM ends at
-   least 2 slices inside both surfaces. On 1857-1903 the FWHM reaches the entrance (top) surface, so first check the
-   depth origin and slice padding. Prove the rule on the validation subset.
-7. **PtyRAD readouts.** The residual-lean readout gives -2.73 mrad (1910) and +9.55 mrad (1901) where the sections
-   show no such lean: make it robust on thick objects. The 004 angle readout fails on 17 of 29 datasets because it
-   takes the strongest peak in a +-8% ring around d004, and Si (3-31) (1.246 A, 76.7 deg from 004) falls in the same
-   ring and is stronger there (it returns ~94 +- 76.7 deg). Take the larger-d peak or check the 004 / 220 angle.
-8. **Thickness-gap methods.** PtyRAD's FWHM is 0.96-1.23x BOTT (median 1.07) where the depth was sufficient. Build the
-   tools to separate the causes: the FWHM definition and depth resolution (on simulated objects of known thickness),
-   intensity scattered outside the detector, and thermal diffuse scattering (frozen phonons in the cupy engine, a
-   free intensity scale in BO). Test on the validation subset; the session-wide measurement is round 9.
-9. **Window mode.** Find the best window parameters (size, and the scan / plane settings that go with it) on the
-   validation subset, and compare loss, optimum and speed with the exact cupy engine. Round 9 uses whichever engine
-   wins.
+7. **Depth.** Object depth = 1.2 x BOTT thickness + 50 A.
+8. **C10.** Estimate the defocus per dataset with fast-acbf (tcBF, ~/workspace/ptyrad_work, `preparation/acbf.py`)
+   instead of the fixed C10 = 40 A of round 7. How tcBF/acBF behaves with a large crystal tilt is unclear (probably
+   absorbed into C12); confirm with a simulated 4D-STEM data set of known defocus and tilt.
+9. **obj_z_recenter.** On from iteration 50 in round 7 (max_shift 1); test an earlier start.
+10. **Targeted reconstructions** on the validation subset with 7-9, to test the new initial values.
+11. **Readouts (theta 004, lean): skipped** until the reconstructions are known to be good.
+
+### Efficient settings
+
+12. **Window mode.** Expected to be worth it almost always for the accuracy needed, with a large speed-up. Find the
+    best window size on the validation subset (loss, optimum, speed against the exact cupy engine), then use it.
+
+Deferred to round 10: the BOTT / PtyRAD thickness gap (frozen phonons, intensity outside the detector); treated as
+a systematic bias until then.
 
 ## Round 9 (planned): re-runs with the round-8 methods
 
@@ -528,13 +534,13 @@ Goal: re-run the session with the round-8 initialisation, engine and analysis, a
 0. **Before the re-runs.** Profile the A100 against the RTX 5000 Ada (the A100 was slower in round 7) and size the
    work-pool split, staying at most 20 GPU jobs on altas.
 1. **BOTT re-fit of all 29 test datasets** with the round-8 tilt and thickness initialisation, +-50 mrad bounds, a
-   t_max set from the thickness guess, and the engine chosen in round 8 (item 9). Compare every fit with round 7.
-2. **PtyRAD re-run** at the new BOTT tilts with the round-8 depth sizing: at least the 25 datasets flagged by
+   t_max set from the thickness guess, and the window setting chosen in round 8 (item 12). Compare every fit with round 7.
+2. **PtyRAD re-run** at the new BOTT tilts with the round-8 depth, C10 and z-recenter settings: at least the 25 datasets flagged by
    `session_rerun_check.py`, and all 29 if the BOTT tilts move.
-3. **Apply the refined analysis.** The round-8 readouts (lean, 004 angle) and the re-run check on every
+3. **Apply the refined analysis.** The re-run check (and, once reconstructions are trusted, fixed lean / 004 readouts) on every
    reconstruction; any dataset still flagged gets one more BOTT refit or PtyRAD run, with the reason recorded.
-4. **The BOTT / PtyRAD thickness gap across the session**, now that every PtyRAD thickness is contained, using the
-   round-8 tools (item 8).
+4. **The BOTT / PtyRAD thickness gap across the session**, now that every PtyRAD thickness is contained (its causes
+   are a round-10 item; until then a systematic bias).
 5. **Region-dependent loss.** Every dataset after 18:55 has loss 1.3-1.7 against 0.5-0.9 before, and thickness alone
    does not explain it (1907 at 419 A: 1.44; 1822 at 396 A: 0.80). Check whether it survives the re-fit.
 6. **Open cases from round 7.** 1744 (PtyRAD >= 240 A against BOTT 108 A) and 1857 (BOTT at the 1000 A bound,
