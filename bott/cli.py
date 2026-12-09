@@ -45,11 +45,26 @@ def main(argv=None):
     print(f"simulation: gpts {s.gpts()}, max angle {pr.fm.max_angle:.1f} mrad, dz {s.dz:.4f} A, "
           f"t_max {s.t_max} A, blur {pr.fm.det.sigma:.3f} px")
     print(f"BO params {pr.names} bounds {pr.bounds}; theta0 {pr.theta0} deg, theta period {pr.theta_period} deg")
+    if s.engine == "cupy":
+        print(f"simulator window: {s.window_px() or 'full canvas'}")
+    if pr.thickness_init is not None:
+        th = pr.thickness_init
+        print(f"thickness init (I_BF {th['ibf']:.4f}, offset {th['offset']}): estimates "
+              f"{[round(v, 1) for v in th['estimates_A']]} A at |tilt| {th['tilt_mags_mrad']} -> "
+              f"[{th['lo_A']:.0f}, {th['hi_A']:.0f}] A")
     if pr.tilt_init is not None:
         ti = pr.tilt_init
-        print(f"tilt init ({ti['method']}): ({ti['tilt_y_mrad']:+.2f}, {ti['tilt_x_mrad']:+.2f}) mrad, z = {ti['z']:.1f}, "
-              f"edge {ti['edge_steps']}, prominence {ti['prominence']:.2f}: "
-              f"{'centre found, used' if ti['used'] else 'no centre, not used'}; tilt bounds {ti['bounds']}")
+        if ti["method"] == "bfdf":
+            extra = ""
+            if "screen" in ti:
+                bst = ti["screen"]["best"]
+                extra = f", screened {bst['name']} loss {bst['loss']:.3f} ({ti['screen']['n_evaluations']} evaluations)"
+            print(f"tilt init (bfdf, {ti['mode']}): ({ti['tilt_y_mrad']:+.2f}, {ti['tilt_x_mrad']:+.2f}) mrad{extra}; "
+                  f"BF-DF {ti['agreement_mrad']}; tilt bounds {ti['bounds']}")
+        else:
+            print(f"tilt init ({ti['method']}): ({ti['tilt_y_mrad']:+.2f}, {ti['tilt_x_mrad']:+.2f}) mrad, z = {ti['z']:.1f}, "
+                  f"edge {ti['edge_steps']}, prominence {ti['prominence']:.2f}: "
+                  f"{'centre found, used' if ti['used'] else 'no centre, not used'}; tilt bounds {ti['bounds']}")
     if a.command == "check":
         print(f"results would go to {run_dir(cfg)}")
         return 0

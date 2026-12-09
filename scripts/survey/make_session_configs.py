@@ -20,7 +20,8 @@ from pathlib import Path
 
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
 from bott.experiment import scan_step_A  # noqa: E402
 
 NAME = re.compile(r"^(\d{4})_(.*)\.hdf5$")
@@ -53,7 +54,19 @@ def main():
                     help="outer tilt bound (mrad). abTEM warns beyond ~1 degree (17.5 mrad) because the tilted "
                          "Fresnel propagator is paraxial; that is a warning, not a cap: the session reached -34 mrad "
                          "and PtyRAD confirmed it")
-    ap.add_argument("--tilt-init", default="auto", help="bo.tilt_init: none | laue | symmetry | auto")
+    ap.add_argument("--tilt-init", default="auto", help="bo.tilt_init: none | laue | symmetry | auto | bfdf")
+    ap.add_argument("--agree", type=float, default=3.0, help="bo.tilt_init_agree_mrad (bfdf)")
+    ap.add_argument("--screen-half", type=float, default=3.0, help="bo.tilt_init_screen.half_mrad (bfdf)")
+    ap.add_argument("--screen-n", type=int, default=5, help="bo.tilt_init_screen.n (bfdf)")
+    ap.add_argument("--screen-max-loss", type=float, default=None,
+                    help="bo.tilt_init_screen.max_loss (bfdf): above it, the wide search (round 8: 2.0 at 256 px)")
+    ap.add_argument("--thickness-init", default="none", help="bo.thickness_init: none | ibf")
+    ap.add_argument("--ibf-curves", default=str(REPO / "data/si/ibf_curves_si110_300kV_30mrad.npz"))
+    ap.add_argument("--ibf-offset", type=float, default=0.0,
+                    help="bo.thickness_init_ibf.offset: session I_BF offset (2026-09-09: 0.019, round 8)")
+    ap.add_argument("--window", default=None, help="simulation.window_px: none | auto | Np")
+    ap.add_argument("--calib-theta", type=float, default=None,
+                    help="calibration.inplane_rotation_deg (the screen runs at it; the BO starts there)")
     ap.add_argument("--tilt-halfwidth", type=float, default=6.0, help="bo.tilt_init_halfwidth_mrad")
     ap.add_argument("--tilt-fallback", type=float, default=50.0,
                     help="bo.tilt_init_fallback_mrad: tilt bounds when auto finds no zone-axis centre")
@@ -97,6 +110,15 @@ def main():
                    "tilt_init_fallback_mrad": a.tilt_fallback},
             "output": {"dir": a.results, "save_patterns": True},
         }
+        if a.tilt_init == "bfdf":
+            cfg["bo"].update(tilt_init_agree_mrad=a.agree, tilt_init_screen={
+                "half_mrad": a.screen_half, "n": a.screen_n, "max_loss": a.screen_max_loss})
+        if a.thickness_init == "ibf":
+            cfg["bo"].update(thickness_init="ibf", thickness_init_ibf={"path": a.ibf_curves, "offset": a.ibf_offset})
+        if a.window not in (None, "none", "null"):
+            cfg["simulation"]["window_px"] = a.window if a.window == "auto" else int(a.window)
+        if a.calib_theta is not None:
+            cfg["calibration"] = {"inplane_rotation_deg": a.calib_theta}
         f = out / f"{t}.yaml"
         f.write_text(f"# Session survey: data set {n}; shape vacuum {near[1]}.\n"
                      + yaml.safe_dump(cfg, sort_keys=False))
