@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026.12.09 round 8 (branch chl-dev-s8-init): initial guesses and efficient settings
+- `bott/zone_axis.py`: zone-axis estimators from the experimental pattern alone. `bf_dip` finds the TDS absorption
+  minimum inside the BF disk (pattern / vacuum, 5 px grey closing, normalised Gaussian). `df_twofold` finds the 2-fold
+  centre of the dark field (TDS Kikuchi bands). `df_lines` (radial line voting) is kept but weak.
+- `bott/laue.py`: `symmetry_significance` (S sqrt(N_overlap / 2)). `min_overlap` and `norm` options for
+  `zone_axis_position` / `estimate_tilt`; the round-7 behaviour is the default.
+- Tilt-init rule, validated on frozen-phonon PACBEDs of known tilt. Seed when `bf_dip` and `df_twofold` agree to 3 mrad:
+  24/24 right in simulation, 19/29 datasets seeded and all within 3.3 mrad of BOTT. Otherwise screen the candidates
+  by the windowed loss (`scripts/bench/candidate_screen.py`). Not yet a `bo.tilt_init` mode (round 9).
+- Thickness from I_BF(28 mrad)/vacuum against frozen-phonon curves (`scripts/synthetic/bf_thickness_curves.py`,
+  `scripts/analysis/plot_bf_thickness.py`): 56 A rms against BOTT with one session offset, leave-one-out.
+- Window mode bench (`scripts/bench/window_session.py`, `plot_window_bench.py`): the window must grow with
+  thickness, ~0.75 px per A of t_max at dx 0.10 A (256 px exact to ~340 A, 9x).
+- The paraxial tilted propagator is accurate to 50 mrad (`scripts/synthetic/paraxial_tilt_error.py`).
+- tcBF C10 recovery on simulated 4D-STEM of known defocus (`sim_4dstem.py`, `run_tcbf_c10_series.sh`,
+  `tcbf_c10_curves.py`, `plot_tcbf_c10.py`): mid-plane C10 to 9 A at 100 A; comb ambiguity of +-50-110 A at 250 A.
+- PtyRAD round-8 params (`scripts/survey/make_ptyrad_r8.py`): depth 1.2 t + 50 A, tcBF C10 at the box entrance,
+  probe window from the probe spread, batch x grad_accumulation = 128 sized to the GPU. Comparison:
+  `scripts/analysis/ptyrad_r8_compare.py`.
+- Analysis: `session_za_overlay.py`, `session_init_estimators.py`, `validate_tilt_estimators.py`,
+  `za_spot_contrast.py`, `session_bf_intensity.py`; benches `tilt_line_loss.py`, `static_vs_phonon_tilt.py`.
+- Report: `docs/reports/2026-12-09-bott-round8-report/`.
+
 ## 2026.12.08 round 7 (branch chl-dev-s7-fastsim)
 - `simulation.engine: cupy` (`bott/fastsim.py`): Dask-free multislice in the quanpty style. Transmission functions
   are built once; detection reads the exit planes in Fourier space. It matches abTEM to rel. 1e-4, is 13x faster at

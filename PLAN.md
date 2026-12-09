@@ -468,7 +468,7 @@ not tested. The legacy `ndimage.zoom` GT path is removed in Stage 3.
 | R7-5 | Test set of 2026-09-09 | The 29 specimen datasets at 0.5 A: they are the ones PtyRAD can cross-check |
 | R7-6 | In-plane angle | One single-crystal specimen: theta is constant over the session (BOTT 93.8-95.0 deg). PtyRAD's 004 angle is 0.4-1.0 deg lower where it works, probably the small scan rotation between the scan and diffraction frames |
 
-## Round 8 (in progress, branch chl-dev-s8-init): initial guesses and efficient settings
+## Round 8 (done 2026-12-09, branch chl-dev-s8-init): initial guesses and efficient settings
 
 Goal (user, 2026-12-09): find good initialisation methods and efficient settings. Runs stay targeted: methods are
 tested on synthetic / frozen-phonon patterns and on a validation subset; the session-wide re-runs are round 9.
@@ -524,6 +524,22 @@ Validation subset (failure modes of round 7):
 12. **Window mode.** Expected to be worth it almost always for the accuracy needed, with a large speed-up. Find the
     best window size on the validation subset (loss, optimum, speed against the exact cupy engine), then use it.
 
+### Round-8 outcome (report: docs/reports/2026-12-09-bott-round8-report/)
+
+- 1-2: the red spot is the zone axis (24/29 within 4 mrad of BOTT). It is channelling-enhanced TDS absorption:
+  absent in static patterns, 2.3 / 3.5 / 5.7 / 7.9 % deep at 200 / 400 / 800 / 1200 A with phonons. `bf_dip` reads it.
+- 3-4: `df_twofold` (DF only) works where the TDS Kikuchi bands are strong; `df_lines` is weak. The seed is
+  `bf_dip` and `df_twofold` agreeing to 3 mrad (sim 24/24 right; data 19/29 seeded, all within 3.3 mrad of BOTT).
+  Otherwise screen the candidates by the windowed loss; a screened loss far above the session's values means
+  fall back to a wide search. 1804-1808: BOTT's loss prefers its tilt by 1.5-6.6 %; the estimators sit
+  2.5-3.4 mrad away; the TDS-free model is biased by only 0.4 mrad (other direction). Open.
+- 5: paraxial propagator error <= 0.6 % at 50 mrad, 1000 A; tilt bias <= 0.03 mrad. +-50 mrad is safe.
+- 6: I_BF(28)/vacuum + one session offset (0.019 +- 0.005) gives thickness to 56 A rms (17 %). 1857: I_BF says
+  ~820 A, BOTT's exact profile runs to 1300 A (round 10).
+- 7-10: depth 1.2 t + 50 A contains the object (thin datasets, 100 iterations). tcBF C10 is the mid-plane only
+  below ~150 A; thicker crystals give a comb of peaks (+-50-110 A at 250 A). PtyRAD batch via grad_accumulation.
+- 12: window_px >= 0.75 t_max [A] at dx 0.10 A: 256 px exact to ~340 A (9x), 384 px to ~510 A (3.9x).
+
 Deferred to round 10: the BOTT / PtyRAD thickness gap (frozen phonons, intensity outside the detector); treated as
 a systematic bias until then.
 
@@ -535,7 +551,11 @@ Goal: re-run the session with the round-8 initialisation, engine and analysis, a
    work-pool split, staying at most 20 GPU jobs on altas.
 1. **BOTT re-fit of all 29 test datasets** with the round-8 tilt and thickness initialisation, +-50 mrad bounds, a
    t_max set from the thickness guess, and the window setting chosen in round 8 (item 12). Compare every fit with round 7.
-2. **PtyRAD re-run** at the new BOTT tilts with the round-8 depth, C10 and z-recenter settings: at least the 25 datasets flagged by
+   First implement the round-8 rule as a `bo.tilt_init` mode (BF & DF seed, then the candidate screen), thickness
+   bounds from I_BF, and window_px = 64 ceil(0.75 t_max / 64) with one exact thickness profile at the optimum.
+   On 1806, also fit with theta and the probe aberrations free (the 1804-1808 tilt question).
+2. **PtyRAD re-run** at the new BOTT tilts with the round-8 depth, C10 (tcBF below ~150 A; short runs at the comb
+   candidates above) and z-recenter settings: at least the 25 datasets flagged by
    `session_rerun_check.py`, and all 29 if the BOTT tilts move.
 3. **Apply the refined analysis.** The re-run check (and, once reconstructions are trusted, fixed lean / 004 readouts) on every
    reconstruction; any dataset still flagged gets one more BOTT refit or PtyRAD run, with the reason recorded.
