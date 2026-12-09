@@ -123,7 +123,7 @@ def main():
     setup()
     nc = 6
     nr = int(np.ceil(len(rows) / nc))
-    fig, axs = plt.subplots(nr, nc, figsize=(2.75 * nc, 3.25 * nr))
+    fig, axs = plt.subplots(nr, nc, figsize=(2.3 * nc, 2.55 * nr + 0.5))
     for ax in axs.flat:
         ax.set_axis_off()
     for ax, row in zip(axs.flat, rows):
@@ -135,23 +135,25 @@ def main():
         sub = zs[cy - h:cy + h, cx - h:cx + h]
         ax.imshow(sub, cmap="gray", extent=[0, sub.shape[1] * dx, sub.shape[0] * dx, 0])
         ax.set_axis_on(); ax.set_xticks([]); ax.set_yticks([])
+        for s in ax.spines.values():
+            s.set_visible(False)
         d, p = row["decision"], row["ptyrad"]
         ok = not d["ptyrad_rerun"] and not d["bott_refit"]
         col = "#2d6a2d" if ok else ("#b5361d" if d["bott_refit"] else "#9a6200")
-        for s in ax.spines.values():
-            s.set_edgecolor(col); s.set_linewidth(3)
+        ax.add_patch(plt.Rectangle((0, 0), 1, 1, transform=ax.transAxes, fill=False, ec=col, lw=4, clip_on=False))
         b = row["bott"]
-        ax.set_title(f"{row['name'][1:]}  BOTT {b['thickness_A']:.0f} Å · PtyRAD {p['fwhm_A']:.0f}/{p['depth_A']:.0f}",
+        ax.set_title(f"{row['name'][1:]}   BOTT {b['thickness_A']:.0f} Å\nPtyRAD FWHM {p['fwhm_A']:.0f} / depth {p['depth_A']:.0f} Å",
                      fontsize=7.5, loc="left")
-        tags = (["OK"] if ok else []) + [f"PtyRAD re-run: {w}" for w in d["ptyrad_rerun"]] + \
-               [f"BOTT refit: {w}" for w in d["bott_refit"]]
-        ax.text(0.02, 0.02, "\n".join(tags), transform=ax.transAxes, fontsize=7, color="white", va="bottom",
+        short = lambda w: w.replace("FWHM reaches the ", "FWHM at ").replace(" and ", " + ")
+        tags = (["OK"] if ok else []) + [f"PtyRAD: {short(w)}" for w in d["ptyrad_rerun"]] + \
+               [f"BOTT: {w}" for w in d["bott_refit"]]
+        ax.text(0.03, 0.03, "\n".join(tags), transform=ax.transAxes, fontsize=6.5, color="white", va="bottom",
                 bbox={"facecolor": col, "alpha": 0.85, "pad": 2, "lw": 0})
-    fig.suptitle(f"PtyRAD depth sums at the BOTT tilt ({a.width_A:.0f} Å field). Green: OK. Amber: PtyRAD re-run (FWHM not "
-                 f"contained within {MARGIN_SLICES} slices of the object surfaces, or |lean| > {LEAN_MAX_MRAD:g} mrad). "
-                 f"Red: BOTT refit (parameter at a bound, or contained PtyRAD thickness off by > {THICK_TOL:.0%}).",
+    fig.suptitle(f"PtyRAD depth sums at the BOTT tilt ({a.width_A:.0f} Å field).  Green: OK.  "
+                 f"Amber: PtyRAD re-run (FWHM within {MARGIN_SLICES} slices of the object top/bottom, or |lean| > {LEAN_MAX_MRAD:g} mrad).\n"
+                 f"Red: BOTT refit (parameter at a bound, or contained PtyRAD thickness off BOTT by > {THICK_TOL:.0%}).",
                  fontsize=9)
-    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.45 / fig.get_figheight()), h_pad=0.6, w_pad=0.4)
     fig.savefig(a.out, dpi=110)
     for row in rows:
         row.pop("_zs", None); row.pop("_dx", None)
