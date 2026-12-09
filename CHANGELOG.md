@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026.12.09 round 9 (branch chl-dev-s9-expfit): the round-8 initialisation in BOTT, re-fit, sensitivity, phonons
+- `bott/initial_guess.py`: I_BF thickness inversion on shipped frozen-phonon curves, the window rule (64 px steps of
+  0.75 t_max, floor 192 px, was 128), the BF/DF seed decision and the loss-screened candidates (each logged with its
+  loss and time).
+- Pipeline: `bo.tilt_init: bfdf` (seed / screen / wide fallback), `bo.thickness_init: ibf`, `simulation.window_px:
+  auto`, `bo.polish_exact` (one full-canvas thickness profile at the optimum). Round-7 behaviour stays the default.
+  Session generator and CLI print the inits.
+- Detector blur (decision R9-1): `ForwardModel.sigma_detector` (the PSF in detector px, fitted on the full canvas)
+  and `sigma_window` (the window engine's own k-blur); the run meta records both. Detection padding and a single blur
+  sigma were implemented, benchmarked worse and reverted (`scripts/synthetic/bench_detect_pad.py`,
+  `scripts/analysis/plot_detector_psf.py`). Test: `tests/test_detector_psf.py`.
+- PACBED sensitivity study (`scripts/synthetic/pacbed_sensitivity.py`, `scripts/analysis/sensitivity_figs.py`):
+  the position-averaged PACBED is invariant to C10, C12, C21, C23 (< 1e-6); tilt-thickness coupling grows with t.
+- Survey: `scripts/survey/round9_table.py` (start, result, distance, evaluations to converge, change from round 7),
+  `scripts/analysis/plot_round9_starts.py`.
+- Frozen phonons on the experimental data: `scripts/synthetic/thickness_profile_phonons.py`,
+  `phonon_tilt_grid.py`, `phonon_branch_compare.py` (thin vs thick branch on the same configurations).
+- PLAN.md: round-9 findings; round-10 BOTT carry-overs (phonons for thick datasets, branch decision, screen cost).
+- Report: `docs/reports/2026-12-09-bott-round9-report/`.
+
 ## 2026.12.09 round 8 (branch chl-dev-s8-init): initial guesses and efficient settings
 - `bott/zone_axis.py`: zone-axis estimators from the experimental pattern alone. `bf_dip` finds the TDS absorption
   minimum inside the BF disk (pattern / vacuum, 5 px grey closing, normalised Gaussian). `df_twofold` finds the 2-fold

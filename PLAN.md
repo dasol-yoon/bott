@@ -612,14 +612,38 @@ evaluation is deferred to round 11. No PtyRAD runs.
   its own fit. Rejected after benchmarking (`scripts/synthetic/bench_detect_pad.py`, 1758 at 219 A): zero-padding the
   window's exit waves (worse fits, 2.6-7x slower: the window wave is periodic, padding adds edge ringing) and applying
   sigma_detector to the window engines (15-20 % more model error, tilt_x biased -0.50 / -0.25 mrad at 128 / 192 px).
-- **Open: the 128 px window floor.** A 128 px window (12.8 A) also cuts the vacuum probe's tails: loss 0.37 against
-  the full canvas at 219 A, against 0.11 at 192 px. Only datasets with t_max < ~170 A get it.
-- **1857** hit the top of its I_BF thickness range (1340 of 1342 A, loss 2.000; round 7: 998 A); follow-up with the
-  range to 2400 A (`session_20260909_r9_followup`).
+- **Window floor raised to 192 px** (`bott/initial_guess.window_px(min_px=192)`). A 128 px window (12.8 A) also cuts
+  the vacuum probe's tails: loss 0.37 against the full canvas at 219 A, against 0.11 at 192 px.
+- **Item 2 done: the survey from the new starts (`session_20260909_r9`, 29/29 rc 0;
+  `scripts/survey/round9_table.py`).** Every dataset reproduces round 7's tilt within 0.67 mrad (24/28 within
+  0.25 mrad); thickness identical except 1744 / 1758 (-4 A), 1847 (+4 A) and 1857 / 1858 (at the top of the I_BF range).
+  Modes: seeded 18, screened 6, wide fallback 4 (1818, 1846, 1847, 1848). Start -> result: seeded 0.09-3.35 mrad
+  (1804-1808 ~2.5-3.4, the known offset), screened 0.57-3.83, wide 6-26. Evaluations to converge (0.25 mrad, 0.01
+  loss): seeded median ~19; screened 15-33 against round 7's 39-80, but the screen itself costs 75-100 profile
+  evaluations (45-60 min on a thick dataset, no progress output before f21755e); wide 63-84 against 40-67 (the
+  fallback seeds at a bad candidate).
+- **The static model fails on the thick datasets; frozen phonons fix it.** Every dataset after 18:55 (1857-1910)
+  has static loss 1.3-2.0, and 1857 / 1858 run to any upper bound (1857 static to 2400 A: the loss falls monotonically
+  to 1.60). Thickness profiles with 4 phonon configurations (sigma 0.076 A) at the static tilts
+  (`scripts/synthetic/thickness_profile_phonons.py`): clear minima, loss 1.6-5x lower (1857 2.00 -> 0.40 at 1840 A).
+  Thin datasets (<= ~420 A): phonon thickness 3-9 % above static, loss 12-48 % lower. Most of round 7's
+  region-dependent loss is therefore the static model: with phonons the thick datasets reach 0.34-0.94 against 0.48-0.72
+  for the thin ones; 1901, 1903 and 1908 stay at 0.79-0.93 (open).
+- **Thick datasets have two thickness branches** with phonons, ~650-820 A and ~1260-1850 A, often within 0.01-0.1 in
+  loss. Per-branch phonon BO fits (thin [400, 1000] A, thick [1000, 2400] A; 4 configurations, tilt +-2 mrad,
+  `session_20260909_r9_phonon_branch`) decide the branch per dataset; margins below ~0.03 are compared on the same
+  configurations (`scripts/synthetic/phonon_branch_compare.py`), since configurations drawn for different t_max
+  differ by the configuration noise. Results: see the round-9 report.
+- **Memory:** 4 phonon configurations on the full canvas at 2400 A need ~27 GB (8 do not fit in 32 GB).
 
 ## Round 10 (planned, revised 2026-12-09): fine-tune the PtyRAD reconstructions (toward question 4)
 
 Goal (user, 2026-12-09): reconstructions good enough to gauge BOTT accuracy later. Run at the round-9 BOTT values.
+
+0. **Carried from round 9 (BOTT):** frozen phonons as the default model for thick datasets (t > ~500 A) with a
+   memory-aware configuration count; the thickness-branch decision built into the fit (both branches profiled on the
+   same configurations); a coarse first pass for the candidate screen (45-60 min on a thick dataset); the wide
+   fallback seeded at the best wide-grid point, not the best candidate.
 
 1. **Tune PtyRAD** on the validation subset: batch 16 on the 64 x 64 sub-scan (256 updates per iteration; or the
    full scan), a probe initialised with C12, C21 and C23 from acBF, window and simu_Npix grown with thickness,
