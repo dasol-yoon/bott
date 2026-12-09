@@ -123,7 +123,7 @@ def main():
     setup()
     nc = 6
     nr = int(np.ceil(len(rows) / nc))
-    fig, axs = plt.subplots(nr, nc, figsize=(2.3 * nc, 2.55 * nr + 0.5))
+    fig, axs = plt.subplots(nr, nc, figsize=(2.3 * nc, 2.8 * nr + 0.5))
     for ax in axs.flat:
         ax.set_axis_off()
     for ax, row in zip(axs.flat, rows):
@@ -153,7 +153,7 @@ def main():
                  f"Amber: PtyRAD re-run (FWHM within {MARGIN_SLICES} slices of the object top/bottom, or |lean| > {LEAN_MAX_MRAD:g} mrad).\n"
                  f"Red: BOTT refit (parameter at a bound, or contained PtyRAD thickness off BOTT by > {THICK_TOL:.0%}).",
                  fontsize=9)
-    fig.tight_layout(rect=(0, 0, 1, 1 - 0.45 / fig.get_figheight()), h_pad=0.6, w_pad=0.4)
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.45 / fig.get_figheight()), h_pad=1.8, w_pad=0.6)
     fig.savefig(a.out, dpi=110)
     for row in rows:
         row.pop("_zs", None); row.pop("_dx", None)
