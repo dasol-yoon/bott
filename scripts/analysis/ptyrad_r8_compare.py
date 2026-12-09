@@ -73,7 +73,7 @@ def main():
         d = Path(a.root) / r["label"]
         L = log_losses(d)
         row = {"label": r["label"], "thickness_bott": r["thickness_A"], "last_iter": max(L) if L else 0,
-               **{f"loss_{i}": L.get(i) for i in ITERS}}
+               "loss_last": L[max(L)] if L else None, **{f"loss_{i}": L.get(i) for i in ITERS}}
         m = latest_model(d)
         if m:
             p = profile(m)
@@ -96,7 +96,7 @@ def main():
         c0, c1 = (z.shape[0] - w) // 2, (z.shape[1] - w) // 2
         ax[0, j].imshow(z[c0:c0 + w, c1:c1 + w], cmap="gray")
         ax[0, j].set_xticks([]), ax[0, j].set_yticks([])
-        ax[0, j].set_title(f"{r['label']}\niter {row['last_iter']}, loss {row[f'loss_{row['last_iter']}'] if row['last_iter'] in ITERS else row.get('loss_' + str(max(i for i in ITERS if row.get(f'loss_{i}'))))}", fontsize=7)
+        ax[0, j].set_title(f"{r['label']}\niter {row['last_iter']}, loss {row['loss_last']:.4f}", fontsize=7)
         zz = (np.arange(len(p["std"])) + 0.5) * p["dz"]
         ax[1, j].plot(p["std"] / p["std"].max(), zz, color="black")
         ax[1, j].axhspan(p["span"][0] * p["dz"], (p["span"][1] + 1) * p["dz"], color="#9cf", alpha=0.4)
