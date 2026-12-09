@@ -37,6 +37,7 @@ THICK_TOL = 0.25
 T_PLANE_A = 10.0      # profile mode keeps every 2nd exit plane (~5 A slices): within one plane of t_max = at the bound
 INIT = re.compile(r"^tilt init \((\w+)\): \(([-+\d.]+), ([-+\d.]+)\) mrad, z = ([\d.]+), edge (\d+), prominence ([\d.]+): "
                   r"(centre found, used|no centre, not used); tilt bounds (\[\[.*\]\])")
+BO_BOUNDS = re.compile(r"BO params \[.*?\] bounds (\[\(.*?\)\])")
 
 
 def tilt_inits(logs):
@@ -51,6 +52,10 @@ def tilt_inits(logs):
                 continue
             name = "s" + m.group(1)
             rec = {"source": "none (pass without tilt init)", "estimate_mrad": None, "used": False}
+            b = BO_BOUNDS.search(txt)
+            if b:
+                rec = {"source": "none (hand-set bounds)", "estimate_mrad": None, "used": False,
+                       "bounds": [list(x) for x in ast.literal_eval(b.group(1))[:2]]}
             for line in txt.splitlines():
                 g = INIT.match(line.strip())
                 if g:
