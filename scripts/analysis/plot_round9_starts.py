@@ -29,6 +29,7 @@ def main():
     n = len(rows)
     x = np.arange(n)
     names = [r["name"][1:] for r in rows]
+    running = not all(r["finished"] for r in rows)
     fig, axs = plt.subplots(4, 1, figsize=(11, 10), sharex=True, constrained_layout=True)
 
     ax = axs[0]
@@ -41,7 +42,7 @@ def main():
             ax.plot(x[i], r.get("start_to_result_mrad", np.nan), "o", ms=9, mfc="none", mec=_style.TEXT2, mew=1)
     ax.axhline(3.0, color=_style.GRID, lw=1, zorder=0)
     ax.set_ylabel("start → BOTT tilt (mrad)")
-    ax.set_title("(a) how far BOTT moved from its start (open ring: still running)")
+    ax.set_title("(a) how far BOTT moved from its start" + (" (open ring: still running)" if running else ""))
     ax.legend(loc="upper left", fontsize=8)
 
     ax = axs[1]
@@ -59,7 +60,7 @@ def main():
                         color=_style.TEXT2)
     ax.plot([], [], color=RANGE, lw=5, label="I_BF range")
     ax.plot([], [], "_", color=_style.TEXT2, ms=12, mew=2, label="I_BF estimate (per candidate |tilt|)")
-    ax.plot([], [], "o", color=_style.TEXT, ms=6, label="BOTT (exact polish; open: still running)")
+    ax.plot([], [], "o", color=_style.TEXT, ms=6, label="BOTT (exact polish" + ("; open: still running)" if running else ")"))
     ax.set_ylabel("thickness (Å)")
     ax.set_title("(b) thickness: I_BF start and range against BOTT")
     ax.legend(loc="upper left", fontsize=8)
