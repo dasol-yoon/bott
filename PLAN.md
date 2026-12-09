@@ -617,7 +617,7 @@ evaluation is deferred to round 11. No PtyRAD runs.
 - **Item 2 done: the survey from the new starts (`session_20260909_r9`, 29/29 rc 0;
   `scripts/survey/round9_table.py`).** Every dataset reproduces round 7's tilt within 0.67 mrad (24/28 within
   0.25 mrad); thickness identical except 1744 / 1758 (-4 A), 1847 (+4 A) and 1857 / 1858 (at the top of the I_BF range).
-  Modes: seeded 18, screened 6, wide fallback 4 (1818, 1846, 1847, 1848). Start -> result: seeded 0.09-3.35 mrad
+  Modes: seeded 19, screened 6, wide fallback 4 (1818, 1846, 1847, 1848). Start -> result: seeded 0.09-3.35 mrad
   (1804-1808 ~2.5-3.4, the known offset), screened 0.57-3.83, wide 6-26. Evaluations to converge (0.25 mrad, 0.01
   loss): seeded median ~19; screened 15-33 against round 7's 39-80, but the screen itself costs 75-100 profile
   evaluations (45-60 min on a thick dataset, no progress output before f21755e); wide 63-84 against 40-67 (the
