@@ -3,7 +3,7 @@
 For every run directory (ptyrad_work layout: <out>/<label>/<recon dir>/model_iterNNNN.hdf5 and *_ptyrad_log.txt):
     loss at iterations 10 / 25 / 50 / 75 / 100 (Total Loss from the log), last iteration reached;
     depth profile of the object phase (std over the scanned field per slice, session_rerun_check.depth_profile):
-    the span above half its maximum (the object's FWHM thickness) and whether it touches the top / bottom of the box.
+    the span above half its baseline-subtracted maximum (the object's FWHM thickness) and whether it touches the top / bottom of the box.
 Readouts (theta 004, lean) are skipped in round 8 (user, 2026-12-09).
 
 Figure: per run, the depth-summed phase (30 A field) and the std-vs-depth profile with the box and BOTT thickness.
@@ -52,9 +52,13 @@ def profile(model, margin=10):
         pos = np.asarray(ck["model_attributes"]["crop_pos"]) + npix // 2
     crop = objp[:, pos[:, 0].min() + margin:pos[:, 0].max() - margin, pos[:, 1].min() + margin:pos[:, 1].max() - margin]
     std = crop.reshape(len(crop), -1).std(1)
-    idx = np.flatnonzero(std >= 0.5 * std.max())
+    # baseline-subtracted half maximum: the slices outside the object are not empty (std ~0.5 of the peak after
+    # 100 iterations), so half of the raw maximum spans the whole box
+    nrm = (std - std.min()) / (std.max() - std.min())
+    idx = np.flatnonzero(nrm >= 0.5)
     return {"zsum": crop.sum(0), "dx": dx, "dz": dz, "std": std, "span": [int(idx[0]), int(idx[-1])],
-            "fwhm_A": float((idx[-1] - idx[0] + 1) * dz), "top": bool(idx[0] <= 1), "bottom": bool(idx[-1] >= len(std) - 2)}
+            "fwhm_A": float((idx[-1] - idx[0] + 1) * dz), "top": bool(nrm[0] >= 0.5), "bottom": bool(nrm[-1] >= 0.5),
+            "peak_A": float((np.argmax(std) + 0.5) * dz), "baseline_rel": float(std.min() / std.max())}
 
 
 def main():
@@ -78,7 +82,8 @@ def main():
         if m:
             p = profile(m)
             row.update({"model": m, "nlayer": len(p["std"]), "dz": p["dz"], "box_A": len(p["std"]) * p["dz"],
-                        "fwhm_A": p["fwhm_A"], "touches_top": p["top"], "touches_bottom": p["bottom"]})
+                        "fwhm_A": p["fwhm_A"], "touches_top": p["top"], "touches_bottom": p["bottom"],
+                        "peak_A": p["peak_A"], "baseline_rel": p["baseline_rel"]})
             figs.append((r, row, p))
         rows.append(row)
         print(f"{r['label']:22s} iter {row['last_iter']:3d}  " + "  ".join(
@@ -98,11 +103,11 @@ def main():
         ax[0, j].set_xticks([]), ax[0, j].set_yticks([])
         ax[0, j].set_title(f"{r['label']}\niter {row['last_iter']}, loss {row['loss_last']:.4f}", fontsize=7)
         zz = (np.arange(len(p["std"])) + 0.5) * p["dz"]
-        ax[1, j].plot(p["std"] / p["std"].max(), zz, color="black")
+        ax[1, j].plot((p["std"] - p["std"].min()) / (p["std"].max() - p["std"].min()), zz, color="black")
         ax[1, j].axhspan(p["span"][0] * p["dz"], (p["span"][1] + 1) * p["dz"], color="#9cf", alpha=0.4)
         ax[1, j].axhline(r["thickness_A"], color="red", lw=0.8, ls="--")
         ax[1, j].set_ylim(len(p["std"]) * p["dz"], 0)
-        ax[1, j].set_xlabel("phase std (norm.)", fontsize=7)
+        ax[1, j].set_xlabel("phase std (min-max norm.)", fontsize=7)
         ax[1, j].set_title(f"FWHM {row['fwhm_A']:.0f} / box {row['box_A']:.0f} Å", fontsize=7)
     ax[1, 0].set_ylabel("depth [Å] (red: BOTT thickness)")
     fig.tight_layout()
