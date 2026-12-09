@@ -99,8 +99,11 @@ def thickness_bounds(I, tilt_mags, curves: IBFCurves, offset=0.0, lo_factor=0.6,
 
 # -- simulator window ---------------------------------------------------------------------------------------------
 
-def window_px(t_max_A, dx_A, semiangle_mrad, factor=2.5, step=64, min_px=128):
-    """Window width (px) holding the probe spread through t_max: factor * alpha * t_max / dx, in steps of `step`."""
+def window_px(t_max_A, dx_A, semiangle_mrad, factor=2.5, step=64, min_px=192):
+    """Window width (px) holding the probe spread through t_max: factor * alpha * t_max / dx, in steps of `step`.
+
+    At least min_px: a 128 px window (12.8 A at 0.10 A) also cuts the vacuum probe's tails (round 9, 1758 at 219 A:
+    loss 0.37 against the full canvas, 0.11 at 192 px, 0.05 at 256 px; scripts/synthetic/bench_detect_pad.py)."""
     w = factor * semiangle_mrad * 1e-3 * t_max_A / dx_A
     return int(max(min_px, step * ceil(w / step - 1e-9)))
 

@@ -42,7 +42,7 @@ def test_thickness_bounds_from_tilt_candidates_are_conservative():
 
 # -- window rule --------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("t_max, expected", [(300, 256), (340, 256), (500, 384), (1000, 768), (60, 128)])
+@pytest.mark.parametrize("t_max, expected", [(300, 256), (340, 256), (500, 384), (1000, 768), (60, 192), (200, 192), (260, 256)])
 def test_window_rule_matches_the_round8_bench(t_max, expected):
     # round 8 at dx 0.10 A, 30 mrad: 256 px exact to ~340 A, 384 px to ~510 A (0.75 px per A of t_max)
     assert ig.window_px(t_max, dx_A=0.10, semiangle_mrad=30.0) == expected
