@@ -5,6 +5,7 @@ The detector frame of BOTT is the experimental pattern after ``flip``. For data 
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -172,6 +173,28 @@ def bf_disk_edge(img, n_rays=360, iterations=3, step=0.1, smooth_px=0.5, return_
     if return_info:
         return r, c, {"kept_fraction": float(keep.sum() / n_rays)}
     return r, c
+
+
+STEP_TAG = re.compile(r"_step(\d+(?:\.\d+)?)A(?=[_.])")
+
+
+def scan_step_A(path):
+    """Real-space scan step of a raw 4D file in A, or None if unknown.
+
+    Read from the py4DSTEM calibration (R_pixel_size, R_pixel_units) when the file exists, else from a ``_step<x>A``
+    tag in the name. The 2026-09-09 session mixes 0.5 A and 4 A scans under the same file-name pattern; the 4 A files
+    were renamed with ``_step4A`` and are excluded from the survey and from PtyRAD."""
+    path = Path(path)
+    if path.exists() and path.suffix in (".h5", ".hdf5"):
+        import h5py
+        with h5py.File(path, "r") as f:
+            c = f.get("datacube_root/metadatabundle/calibration")
+            if c is not None and "R_pixel_size" in c:
+                unit = c["R_pixel_units"][()] if "R_pixel_units" in c else b"A"
+                unit = unit.decode() if isinstance(unit, bytes) else str(unit)
+                return float(c["R_pixel_size"][()]) * {"A": 1.0, "nm": 10.0}[unit]
+    m = STEP_TAG.search(path.name)
+    return float(m.group(1)) if m else None
 
 
 def crop_about(img, center, shape):

@@ -164,3 +164,22 @@ def test_dose_block_validation():
                                                "dose": {"time": "18:06", "references": []}}})
     with pytest.raises(ConfigError, match="experiment.dose"):
         validate(cfg)
+
+
+def _fake_4d(path, step, unit=b"A"):
+    import h5py
+    with h5py.File(path, "w") as f:
+        c = f.create_group("datacube_root/metadatabundle/calibration")
+        c["R_pixel_size"] = step
+        c["R_pixel_units"] = unit
+
+
+def test_scan_step_from_file_metadata_and_name_tag(tmp_path):
+    """The session mixes 0.5 A and 4 A scans; 4 A files carry a _step4A tag in the name."""
+    from bott.experiment import scan_step_A
+    _fake_4d(tmp_path / "1837_x.hdf5", 0.5002768)
+    _fake_4d(tmp_path / "1841_x.hdf5", 0.4002215, b"nm")
+    assert scan_step_A(tmp_path / "1837_x.hdf5") == pytest.approx(0.5002768)
+    assert scan_step_A(tmp_path / "1841_x.hdf5") == pytest.approx(4.002215)
+    assert scan_step_A(tmp_path / "1841_300kv_14.5Mx_df10_step4A.hdf5") == 4.0      # name tag, file absent
+    assert scan_step_A(tmp_path / "1900_300kv_14.5Mx_df10.hdf5") is None             # no file, no tag

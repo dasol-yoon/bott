@@ -7,16 +7,21 @@
 
 File names start with the acquisition time HHMM (e.g. 1758_300kv_..._df10.hdf5); files whose names contain
 "_vacuum" are vacuum references. Only files whose name (after HHMM) matches --match are used: by default the
-14.5Mx / df10 set; the _LM overview scans (other magnifications and defoci, inhomogeneous fields) are skipped.
+14.5Mx / df10 datasets; the _LM overview scans (other magnifications and defoci, inhomogeneous fields) are skipped,
+and so are datasets scanned coarser than --max-step-A (the 2026-09-09 4 A scans, renamed *_step4A.hdf5).
 Each config: pattern = the data set; vacuum (shape reference: calibration, blur, centre) = the vacuum nearest in time;
 experiment.dose = all vacuum references, so the counts are interpolated to the pattern's time.
 Writes <out-dir>/<HHMM>.yaml and <out-dir>/joblist.txt (lines for scripts/slurm/bott_array.sub).
 """
 import argparse
 import re
+import sys
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from bott.experiment import scan_step_A  # noqa: E402
 
 NAME = re.compile(r"^(\d{4})_(.*)\.hdf5$")
 
@@ -44,12 +49,16 @@ def main():
     ap.add_argument("--every", type=int, default=2,
                     help="keep every n-th exit plane: 2 halves GPU memory and time at 600 A (fits a 20 GB MIG slice) "
                          "and left the Si 1758 optimum and its loss unchanged")
-    ap.add_argument("--tilt", type=float, default=30.0,
-                    help="outer tilt bound (mrad); with --tilt-init auto only data sets with Laue arcs search beyond "
-                         "--tilt-fallback (abTEM tilts the Fresnel propagator, recommended to about 1 degree)")
+    ap.add_argument("--tilt", type=float, default=50.0,
+                    help="outer tilt bound (mrad). abTEM warns beyond ~1 degree (17.5 mrad) because the tilted "
+                         "Fresnel propagator is paraxial; that is a warning, not a cap: the session reached -34 mrad "
+                         "and PtyRAD confirmed it")
     ap.add_argument("--tilt-init", default="auto", help="bo.tilt_init: none | laue | symmetry | auto")
     ap.add_argument("--tilt-halfwidth", type=float, default=6.0, help="bo.tilt_init_halfwidth_mrad")
-    ap.add_argument("--tilt-fallback", type=float, default=17.0, help="bo.tilt_init_fallback_mrad (auto, no arcs)")
+    ap.add_argument("--tilt-fallback", type=float, default=50.0,
+                    help="bo.tilt_init_fallback_mrad: tilt bounds when auto finds no zone-axis centre")
+    ap.add_argument("--max-step-A", type=float, default=1.0,
+                    help="skip datasets scanned more coarsely than this (A); read from the file, or a _step<x>A tag")
     ap.add_argument("--engine", default="cupy", help="simulation.engine")
     ap.add_argument("--theta", type=float, nargs=2, default=[84.0, 104.0])
     ap.add_argument("--list-from", help="read file names from this text file instead of listing --data-dir")
@@ -60,6 +69,10 @@ def main():
     for n in sorted(names):
         m = NAME.match(n)
         if not m or not m.group(2).startswith(a.match):
+            continue
+        step = scan_step_A(Path(a.data_dir) / n)
+        if step is not None and step > a.max_step_A:            # e.g. the 4 A scans of 2026-09-09 (_step4A)
+            print(f"{n}: scan step {step:g} A > {a.max_step_A} A, skipped")
             continue
         (vac if m.group(2).endswith("_vacuum") else data).append((m.group(1), n))
     if not vac:

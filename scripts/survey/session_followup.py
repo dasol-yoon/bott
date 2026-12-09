@@ -19,6 +19,9 @@ import numpy as np
 import torch
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from bott.experiment import scan_step_A  # noqa: E402
+
 
 def collect(results, trial=1):
     rows = []
@@ -82,17 +85,6 @@ def n_layers(t_A, slice_A=10.0, margin=1.2, lo=30, hi=72):
     return int(min(max(int(-(-margin * t_A // slice_A)), lo), hi))
 
 
-def scan_step_A(path):
-    """Real-space scan step of a 4D file, in A (the session mixes 0.5 A and 4 A scans under the same file name)."""
-    import h5py
-    with h5py.File(path, "r") as f:
-        c = f["datacube_root/metadatabundle/calibration"]
-        unit = c["R_pixel_units"][()]
-        unit = unit.decode() if isinstance(unit, bytes) else str(unit)
-        step = float(c["R_pixel_size"][()])
-    return step * {"A": 1.0, "nm": 10.0}[unit]
-
-
 def cmd_ptyrad(a):
     base = yaml.safe_load(Path(a.template).read_text(encoding="utf-8"))
     out = Path(a.out_dir)
@@ -102,8 +94,8 @@ def cmd_ptyrad(a):
         if a.only and r["name"] not in a.only:
             continue
         step = scan_step_A(r["pattern"])
-        if step > a.max_step_A:                                   # too little probe overlap for ptychography
-            print(f"{r['name']}: scan step {step:.2f} A > {a.max_step_A} A, skipped")
+        if step is None or step > a.max_step_A:                                   # too little probe overlap for ptychography
+            print(f"{r['name']}: scan step {step} A (limit {a.max_step_A} A), skipped")
             continue
         p = yaml.safe_load(yaml.safe_dump(base))
         p["init_params"]["meas_params"]["path"] = r["pattern"]

@@ -49,14 +49,14 @@ def legacy_edge(img, n_rays=360, iterations=3):
     return r, c
 
 
-def session_table(npz):
+def session_table(npz, exclude=()):
     from bott import laue
     from bott.experiment import bf_disk_edge, remove_dead_pixels
     d = np.load(npz, allow_pickle=True)
     rows, imgs = [], {}
     for n, img in zip(d["names"], d["pats"]):
         n = str(n)
-        if "vac" in n:
+        if "vac" in n or n[:4] in exclude or "_step" in n:
             continue
         img = remove_dead_pixels(img)[0]
         R, c = bf_disk_edge(img)
@@ -169,10 +169,12 @@ def main():
     ap.add_argument("--npz", required=True)
     ap.add_argument("--phonons", default=str(Path("~/scratch/bott-bench/laue_validation_phonons_patterns.npz").expanduser()))
     ap.add_argument("--out-dir", default=str(REPO / "docs/reports/2026-12-08-bott-round7-report/figures"))
+    ap.add_argument("--exclude", nargs="*", default=["1841", "1842", "1844"],
+                    help="HHMM of datasets left out (default: the 4 A scans of 2026-09-09, renamed *_step4A)")
     a = ap.parse_args()
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    rows, imgs = session_table(a.npz)
+    rows, imgs = session_table(a.npz, set(a.exclude))
     ph = phonon_table(a.phonons, a.phonons.replace("_patterns.npz", ".json"))
     json.dump({"session": rows, "phonons": ph}, open(out / "zone_axis.json", "w"), indent=1)
     figures(rows, imgs, ph, out)

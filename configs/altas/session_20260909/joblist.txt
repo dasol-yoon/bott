@@ -15,9 +15,6 @@
 -m bott.cli run --config configs/altas/session_20260909/1822.yaml --set bo.trial=0
 -m bott.cli run --config configs/altas/session_20260909/1835.yaml --set bo.trial=0
 -m bott.cli run --config configs/altas/session_20260909/1837.yaml --set bo.trial=0
--m bott.cli run --config configs/altas/session_20260909/1841.yaml --set bo.trial=0
--m bott.cli run --config configs/altas/session_20260909/1842.yaml --set bo.trial=0
--m bott.cli run --config configs/altas/session_20260909/1844.yaml --set bo.trial=0
 -m bott.cli run --config configs/altas/session_20260909/1846.yaml --set bo.trial=0
 -m bott.cli run --config configs/altas/session_20260909/1847.yaml --set bo.trial=0
 -m bott.cli run --config configs/altas/session_20260909/1848.yaml --set bo.trial=0
