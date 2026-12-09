@@ -201,8 +201,9 @@ def cmd_summary(a):
     off = [(t, r) for t, r in zip(tm, rows) if r["ptyrad"] and not lo <= r["ptyrad"]["theta_004_deg"] <= hi]
     if off:                                                       # one marker each on the floor, values in one note
         ax[1, 0].plot([t for t, _ in off], [lo + 0.12] * len(off), "v", color=SERIES[1], ms=6)
-        ax[1, 0].text(0.01, 0.06, "▼ PtyRAD 004 off scale (readout failed): "
-                      + ", ".join(f"{r['name'][1:]} {r['ptyrad']['theta_004_deg']:.0f}°" for _, r in off),
+        txt = (", ".join(f"{r['name'][1:]} {r['ptyrad']['theta_004_deg']:.0f}°" for _, r in off) if len(off) <= 6
+               else f"{len(off)} sets")
+        ax[1, 0].text(0.01, 0.06, f"▼ PtyRAD 004 off scale (readout failed): {txt}",
                       transform=ax[1, 0].transAxes, fontsize=7.5, color=TEXT2)
     ax[1, 1].plot(tm, [r["loss"] for r in rows], "o", color=SERIES[0], ms=7, label="BOTT loss")
     ax[1, 1].set_ylabel("best loss")
