@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "calibrate"))
 MARGIN_SLICES = 2
 LEAN_MAX_MRAD = 1.0
 THICK_TOL = 0.25
+T_PLANE_A = 10.0      # profile mode keeps every 2nd exit plane (~5 A slices): within one plane of t_max = at the bound
 INIT = re.compile(r"^tilt init \((\w+)\): \(([-+\d.]+), ([-+\d.]+)\) mrad, z = ([\d.]+), edge (\d+), prominence ([\d.]+): "
                   r"(centre found, used|no centre, not used); tilt bounds (\[\[.*\]\])")
 
@@ -73,8 +74,8 @@ def depth_profile(model, margin=10):
     crop = objp[:, pos[:, 0].min() + margin:pos[:, 0].max() - margin, pos[:, 1].min() + margin:pos[:, 1].max() - margin]
     std = crop.reshape(len(crop), -1).std(1)
     idx = np.flatnonzero(std >= 0.5 * std.max())
-    contained = idx[0] >= MARGIN_SLICES and idx[-1] <= len(std) - 1 - MARGIN_SLICES
-    return crop.sum(0), dx, dz, len(std), bool(contained)
+    touches = ([] if idx[0] >= MARGIN_SLICES else ["top"]) + ([] if idx[-1] <= len(std) - 1 - MARGIN_SLICES else ["bottom"])
+    return crop.sum(0), dx, dz, len(std), touches, [int(idx[0]), int(idx[-1])]
 
 
 def main():
@@ -101,15 +102,18 @@ def main():
                         "theta_deg": r["inplane_rotation_deg"], "loss": r["loss"], "at_bound": r["at_bound"]}}
         if f is not None:
             res, _ = analyse(f)
-            zs, dx, dz, nz, contained = depth_profile(f)
+            zs, dx, dz, nz, touches, span = depth_profile(f)
+            contained = not touches
             lean = [res["tilt_y_mrad"], res["tilt_x_mrad"]]
             row["ptyrad"] = {"model": str(f), "fwhm_A": res["thickness_fwhm_A"], "depth_A": nz * dz, "contained": contained,
+                             "fwhm_slices": span, "n_slices": nz, "touches": touches,
                              "lean_mrad": lean, "theta_004_deg": res["inplane_rotation_deg"],
                              "d_measured_A": res["d004_measured_A"]}
-            why_p = ([] if contained else ["FWHM not contained"]) + \
+            why_p = ([] if contained else [f"FWHM reaches the {' and '.join(touches)}"]) + \
                     ([f"lean {max(lean, key=abs):+.1f} mrad"] if max(abs(v) for v in lean) > LEAN_MAX_MRAD else [])
             ratio = res["thickness_fwhm_A"] / r["thickness_A"]
-            why_b = ([f"{', '.join(r['at_bound'])} at bound"] if r["at_bound"] else []) + \
+            bound = list(r["at_bound"]) + (["thickness"] if r["thickness_A"] >= r["t_max_A"] - T_PLANE_A else [])
+            why_b = ([f"{', '.join(bound)} at bound"] if bound else []) + \
                     ([f"PtyRAD/BOTT thickness {ratio:.2f}"] if contained and abs(np.log(ratio)) > np.log(1 + THICK_TOL) else [])
             row["decision"] = {"ptyrad_rerun": why_p, "bott_refit": why_b}
             row["_zs"], row["_dx"] = zs, dx
