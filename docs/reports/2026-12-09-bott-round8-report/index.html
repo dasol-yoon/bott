@@ -68,17 +68,18 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <div class="lede">
 <p>Round 8 looks for initialisation methods and efficient settings. It tests them on frozen-phonon simulations of known tilt and thickness, and on the 29 datasets of the 2026-09-09 Si session.</p>
 <ul class="t">
-<li><b>Tilt.</b> The red spot inside the BF disk of the difference maps sits on the zone axis. It is channelling-enhanced TDS absorption: it appears only with phonons, and it deepens with thickness.</li>
-<li><b>Tilt seed.</b> A BF-disk dip detector and a dark-field 2-fold centre are independent. When they agree to 3 mrad, the seed was right in 24 of 24 simulated cases and in 19 of 19 accepted datasets (all within 3.3 mrad of BOTT). Above about 15 mrad no estimator is reliable on its own.</li>
+<li><b>Tilt.</b> The red spot inside the BF disk of the difference maps sits on the zone axis. It is channelling-enhanced TDS absorption: it appears only with phonons, and its dip magnitude grows with thickness. Below ~25 mrad the dip is visible in the experimental pattern alone.</li>
+<li><b>Tilt seed.</b> A BF-disk dip detector and a dark-field 2-fold centre are independent. When they agree to 3 mrad, the seed was right in 24 of 24 simulated cases and in 19 of 19 accepted datasets (all within 3.3 mrad of BOTT). Above about 15 mrad no estimator is reliable on its own. The estimators are rough solvers that seed the BO; BOTT itself, given wide enough bounds and budget, found every tilt of the session up to 34 mrad, and its tilt has the lowest loss of every start tried.</li>
 <li><b>Thickness.</b> I<sub>BF</sub>(28 mrad)/vacuum falls with thickness only through TDS. After one session-wide offset it gives the BOTT thickness to 56 Å rms (17 %), leave-one-out, at every tilt.</li>
-<li><b>PtyRAD defocus.</b> The tcBF defocus fit equals the mid-plane C10 only up to about 100 Å. On a thicker crystal the Sobel curve is a comb of peaks, and the fit lands one peak away: ±50–110 Å at 250 Å, about −210 Å at 500 Å.</li>
+<li><b>PtyRAD defocus.</b> The tcBF defocus fit equals the mid-plane C10 only up to about 100 Å. On a thicker crystal the Sobel curve is a comb of peaks, and the fit lands one peak away: ±50–110 Å at 250 Å, about −210 Å at 500 Å. That is the expected limit of a weak-phase method: trustworthy to ~10 nm, biased at ~20 nm.</li>
 <li><b>Window mode.</b> It is safe only when the window grows with thickness: 256 px gives the exact optimum up to about 360 Å with a 9× speed-up. At 737 Å and 1300 Å the optimum moves by 270–860 Å.</li>
+<li><b>PtyRAD.</b> The round-8 reconstructions are limited by PtyRAD settings (updates per iteration on the 64 × 64 sub-scan, an aberration-free probe start), so they cannot yet judge the BOTT values. No new runs this round; tuning comes first.</li>
 <li><b>Large tilts.</b> The paraxial tilted propagator is accurate to 50 mrad. At 1000 Å its pattern error is 13–100× smaller than a 0.5 mrad tilt step, and its tilt bias is ≤ 0.03 mrad.</li>
 </ul>
 </div>
 <p class="meta">Report for review · 2026-12-09 · branch <code>chl-dev-s8-init</code> (from <code>chl-dev</code> = the round-7 tip; not merged) · source of truth: <code>docs/reports/2026-12-09-bott-round8-report/</code> on that branch · previous round: the round-7 report</p>
 </header>
-<nav class="scroll"><a href="#results">Results</a><a href="#overlay">Zone-axis spot</a><a href="#tilt">Tilt estimators</a><a href="#rule">Tilt-init rule</a><a href="#thin">1804–1808</a><a href="#thickness">Thickness from I<sub>BF</sub></a><a href="#ptyrad">PtyRAD init</a><a href="#tcbf">tcBF defocus</a><a href="#window">Window mode</a><a href="#paraxial">Large tilts</a><a href="#impl">Implementation</a><a href="#matrix">Compatibility</a><a href="#calls">Judgement calls</a><a href="#round9">Round 9</a><a href="#open">Open questions</a></nav>
+<nav class="scroll"><a href="#results">Results</a><a href="#core">Core questions</a><a href="#overlay">Zone-axis spot</a><a href="#tilt">Tilt estimators</a><a href="#rule">Tilt-init rule</a><a href="#thin">1804–1808</a><a href="#thickness">Thickness from I<sub>BF</sub></a><a href="#ptyrad">PtyRAD init</a><a href="#tcbf">tcBF defocus</a><a href="#window">Window mode</a><a href="#paraxial">Large tilts</a><a href="#impl">Implementation</a><a href="#matrix">Compatibility</a><a href="#calls">Judgement calls</a><a href="#round9">Rounds 9–10</a><a href="#open">Open questions</a></nav>
 
 <section id="results">
 <h2>Results at a glance</h2>
@@ -92,6 +93,19 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 </div>
 </section>
 
+<section id="core">
+<h2>The four core questions: where round 8 leaves them</h2>
+<p>BOTT's purpose is a general optimisation method for parameter retrieval for downstream work; PtyRAD is the final experimental check. Every round is now reviewed against four questions (also in PLAN.md).</p>
+<div class="scroll"><table>
+<thead><tr><th>Question</th><th>After round 8</th><th>Next</th></tr></thead>
+<tbody>
+<tr><td><b>1. How do we initialise BOTT from the experimental pattern?</b></td><td>Tilt: bf_dip and df_twofold agreeing to 3 mrad seed the BO (≤ 15 mrad); otherwise the candidates are screened by the windowed loss, and a screened loss &gt; 2.0 means the wide ±50 mrad search. Thickness: I<sub>BF</sub>/vacuum with one session offset. Simulator: window ≥ 0.75 t<sub>max</sub>. Validated on simulation and the session; not yet inside <code>bo</code>.</td><td>Round 9 implements it as a <code>bo.tilt_init</code> mode and thickness bounds.</td></tr>
+<tr><td><b>2. What value do we start from?</b></td><td>Tilt: the seed on 19 of 29 datasets, the screened candidate on 9 more, the wide search on 4 (1818, 1846–1848). Thickness: the I<sub>BF</sub> guess on all 29.</td><td>Round 9 records the start (method, value, bounds) for every dataset.</td></tr>
+<tr><td><b>3. What does BOTT find, and how close was the start?</b></td><td>Against the round-7 BOTT values: the seed within 3.3 mrad (19/19), the screened candidate within 0.2–1.7 mrad (8) and 4.5 mrad (1744), the thickness guess 56 Å rms (17 %). BOTT's tilt had the lowest loss of every start tried (13/13, 4/4 on 1804–1808). The reference is round 7, not yet a fit started from these values.</td><td>Round 9 re-fits all 29 from these starts (start → result distance, evaluations), and runs BOTT end to end on simulated patterns of known tilt and thickness up to 40 mrad.</td></tr>
+<tr><td><b>4. Do the BOTT values give a good PtyRAD reconstruction, and if not, is it the values or PtyRAD?</b></td><td>Not answerable yet. The round-8 reconstructions are limited by the PtyRAD settings (<a href="#ptyrad">contact sheet</a>), and at these settings PtyRAD cannot tell tilts 2.5 mrad apart (1806).</td><td>Round 10 tunes PtyRAD first, then reconstructs at the BOTT values and at perturbed ones.</td></tr>
+</tbody></table></div>
+</section>
+
 <section id="overlay">
 <h2>The red spot is the zone axis, and it is TDS absorption</h2>
 <p>PLAN items 1 and 2. In every round-7 difference map (static simulation − experiment) the BF disk is red, the dark field blue, and many datasets show an extra red spot. Overlaying the BOTT zone axis and the round-7 2-fold estimate:</p>
@@ -102,10 +116,17 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <li>Physics: electrons channelling along the columns lose more intensity to thermal diffuse scattering near the zone axis. The experiment has that loss and BOTT's static model does not, so the simulation is brighter there.</li>
 </ul>
 <p>The frozen-phonon simulation confirms it. Si [110], 20 configurations, σ = 0.1 Å, every exit plane to 1200 Å, 10 tilts:</p>
-<figure><img src="figures/za_spot.png" alt="Three panels against thickness: depth of the spot at the true zone axis for phonon (solid) and static (dashed) patterns, its significance, and the fraction of disk pixels darker than the zone axis."><figcaption>Zone-axis spot in pattern/vacuum, smoothed as in the detector (grey closing 5 px, Gaussian 3 px). <b>(a)</b> Depth below the disk median at the true zone axis: 2.3 % at 200 Å, 3.5 % at 400 Å, 5.7 % at 800 Å, 7.9 % at 1200 Å, the same from 0 to 15 mrad; static patterns stay near 0. <b>(b)</b> Significance z falls from 8–12 at 0 mrad to 2.5–4 at 15–20 mrad. <b>(c)</b> From 200 Å the zone axis is the darkest point of the disk up to 15 mrad; at 20 mrad other dark features compete (2–15 % of pixels darker).</figcaption></figure>
+<figure><img src="figures/za_spot.png" alt="Three panels against thickness: dip magnitude at the true zone axis for phonon (solid) and static (dashed) patterns, its significance, and the fraction of disk pixels darker than the zone axis."><figcaption>Zone-axis spot in pattern/vacuum, smoothed as in the detector (grey closing 5 px, Gaussian 3 px). <b>(a)</b> Dip magnitude below the disk median at the true zone axis: 2.3 % at 200 Å, 3.5 % at 400 Å, 5.7 % at 800 Å, 7.9 % at 1200 Å, the same from 0 to 15 mrad; static patterns stay near 0. <b>(b)</b> Significance z falls from 8–12 at 0 mrad to 2.5–4 at 15–20 mrad. <b>(c)</b> From 200 Å the zone axis is the darkest point of the disk up to 15 mrad; at 20 mrad other dark features compete (2–15 % of pixels darker).</figcaption></figure>
 <ul class="t">
-<li>On the 19 datasets where the dip lies at the zone axis, the measured depth correlates with BOTT thickness (r = 0.95). The simulation predicts it to within a factor of 1.17 ± 0.13.</li>
-<li>As a thickness estimator the depth is weaker than I<sub>BF</sub>: 107 Å rms against 67 Å on the same datasets, and averaging the two does not help. It stays a consistency check.</li>
+<li>On the 19 datasets where the dip lies at the zone axis, the measured dip magnitude correlates with BOTT thickness (r = 0.95). The simulation predicts it to within a factor of 1.17 ± 0.13.</li>
+<li>As a thickness estimator the dip magnitude is weaker than I<sub>BF</sub>: 107 Å rms against 67 Å on the same datasets, and averaging the two does not help. It stays a consistency check.</li>
+</ul>
+<p>Is the dip visible in the experiment alone, before any fit? Five datasets, exp and the BOTT (static) fit over the vacuum on one tight colour range, and their difference:</p>
+<figure><img src="figures/za_dip_rows.png" alt="Five rows (1758, 1910, 1857, 1816, 1818) by three columns: experimental pattern over vacuum, BOTT simulation over vacuum on the same colour range, and the difference, with the BOTT zone axis and the bf_dip estimate marked."><figcaption>Rows: 1758 (223 Å, 5 mrad), 1910 (503 Å, 11 mrad), 1857 (998 Å, 3 mrad), 1816 (253 Å, 25 mrad), 1818 (334 Å, 34 mrad, zone axis outside the disk). Columns 1–2: pattern / vacuum over its median in the BF disk, 1 ± 0.12. Column 3: (sim − exp)/max(exp), ± 0.1. Green ○: zone axis of the BOTT tilt. Orange +: bf_dip on the experiment. Row label: the dip magnitude bf_dip measures on the experiment, its z and its distance to the BOTT zone axis.</figcaption></figure>
+<ul class="t">
+<li>Near the zone axis the dip is plain in the experiment: 3.0 % at 223 Å, 5.5 % at 503 Å, 6.3 % at 998 Å, and bf_dip lands 1.0–2.1 mrad from BOTT. The static fit has no dip there, which is the red spot of the difference.</li>
+<li>At 25 mrad (1816) the dip sits at the disk edge among Kikuchi-band features that the static fit reproduces; bf_dip is 4.2 mrad off. Usable as a start, not as an answer.</li>
+<li>With the zone axis outside the disk (1818) there is no dip to find: bf_dip takes the dark edge (28 %, 9 mrad off). The dip magnitude is therefore no confidence measure by itself; the BF–DF agreement and the screened loss are.</li>
 </ul>
 </section>
 
@@ -139,7 +160,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 
 <section id="rule">
 <h2>Tilt-initialisation rule</h2>
-<p>PLAN item 4. Agreement between estimators is only evidence when they fail independently. twofold and twofold_z are one algorithm and agree on wrong answers (12 wrong of 44 accepted pairs in simulation). BF and DF read different physics:</p>
+<p>PLAN item 4. The estimators are rough solvers: each reads one feature of the pattern and returns a tilt in milliseconds, and their job is only to seed the BO, which refines inside the bounds they set. BOTT is the general solver: with wide bounds and enough budget, the round-7 wide pass found 1816–1822 at −20 to −34 mrad with no initialisation at all (PtyRAD's xz sections then ran straight), and wherever a start was tried here, BOTT's tilt had the lowest loss of all (13/13 in the screen below, 4/4 on 1804–1808). A good seed saves evaluations; a bad one must never shrink the bounds onto a wrong basin. Agreement between estimators is only evidence when they fail independently. twofold and twofold_z are one algorithm and agree on wrong answers (12 wrong of 44 accepted pairs in simulation). BF and DF read different physics:</p>
 <div class="scroll"><table>
 <thead><tr><th>Agreement (≤ 3 mrad)</th><th class="num">Simulation: accepted / right</th><th class="num">Session: accepted / within 3.5 mrad of BOTT</th></tr></thead>
 <tbody>
@@ -191,14 +212,14 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <li>The curve depends on |tilt|, not much on direction: A and B agree at 10 mrad and differ by 0.01 at 20 mrad.</li>
 <li>Every dataset sits below the phonon curve at its BOTT thickness, by δ = 0.019 ± 0.005. The offset does not correlate with tilt (r = 0.10) or thickness (r = −0.07). Candidates: amorphous surface layers, the vacuum normalisation, or the BOTT thickness bias deferred to round 10.</li>
 <li>With δ calibrated leave-one-out, the inverted thickness matches BOTT to 31 Å median and 56 Å rms (17 %). The scatter in δ costs about ±67 Å at 0–5 mrad and ±25 Å at 20–30 mrad, so the estimate gets better with tilt. A 1 mrad error in |tilt| moves it by 5–60 Å.</li>
-<li>1857 is the outlier: I<sub>BF</sub> says 822 Å and the spot depth 708 Å, against BOTT's 998 Å at its old 1000 Å bound. The exact-engine profile at the BOTT tilt keeps falling to 1300 Å (<a href="#window">window bench</a>). That is not the missing TDS alone: a static model fitted to the 998 Å phonon pattern of known thickness finds 979 Å (sum-normalised) and 989 Å (absolute intensity), with no runaway. The cause lies elsewhere in BOTT's comparison; round 10.</li>
+<li>1857 is the outlier: I<sub>BF</sub> says 822 Å and the thickness from the dip magnitude 708 Å, against BOTT's 998 Å at its old 1000 Å bound. The exact-engine profile at the BOTT tilt keeps falling to 1300 Å (<a href="#window">window bench</a>). That is not the missing TDS alone: a static model fitted to the 998 Å phonon pattern of known thickness finds 979 Å (sum-normalised) and 989 Å (absolute intensity), with no runaway. The cause lies elsewhere in BOTT's comparison; round 10.</li>
 </ul>
 <p><b>Use:</b> the initial thickness and t<sub>max</sub> from I<sub>BF</sub> (e.g. bounds [0.6, 1.6] × the estimate, t<sub>max</sub> ≥ 1.6 × the estimate), once the offset is calibrated on a session. It replaces the fixed 400/600/1000 Å bounds that missed 1857.</p>
 </section>
 
 <section id="ptyrad">
 <h2>PtyRAD initialisation and the targeted reconstructions</h2>
-<p>PLAN items 7–10. The validation subset (1758, 1816, 1835, 1857, 1858, 1910), plus 1806 for the tilt question, reconstructed with PtyRAD v1 on the round-7 template. 100 iterations, the centred 64 × 64 sub-scan, fixed BOTT tilt, obj_z_recenter on from iteration 50 unless stated. Readouts (θ 004, lean) are skipped this round, as asked.</p>
+<p>PLAN items 7–10. The validation subset (1758, 1816, 1835, 1857, 1858, 1910), plus 1806 for the tilt question, reconstructed with PtyRAD v1 on the round-7 template. 100 iterations, the centred 64 × 64 sub-scan, fixed BOTT tilt, obj_z_recenter on from iteration 50 unless stated. Readouts (θ 004, lean) are skipped this round, as asked. No new PtyRAD runs follow in round 8: they are the final experimental validation of BOTT and need parameter tuning first.</p>
 <div class="scroll"><table>
 <thead><tr><th>Setting</th><th>Round 7</th><th>Round 8</th></tr></thead>
 <tbody>
@@ -235,11 +256,20 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <li><b>C10 matters little after 100 iterations.</b> 1758: entrance C10 +51 Å (tcBF), +40 Å (template) and −60 Å (second comb peak) end within 0.6 % (0.4565, 0.4575, 0.4593). 1910: the tcBF value (−97 Å) ends 0.6 % below the template (+40 Å) and 0.7 % below the comb peak at mid-plane 100 Å (entrance −230 Å; 0.4681, 0.4707, 0.4712). PtyRAD's probe update absorbs a ~100 Å defocus error here, so the tcBF ambiguity costs little on these datasets. On the thick 1857 the two starts, tcBF (entrance −890 Å) and the comb peak (entrance −430 Å), end within 0.1 % (0.4353, 0.4358) although they are 460 Å apart. The loss cannot choose between C10 candidates within 100 iterations, even on a 1000 Å crystal.</li>
 <li><b>Tilt (1806):</b> BOTT tilt and the estimator tilt 2.5 mrad away give the same loss (0.4673 vs 0.4676) and the same depth profile. PtyRAD cannot arbitrate this.</li>
 <li><b>obj_z_recenter from iteration 1 (1910):</b> same loss as from iteration 50 (0.4686 vs 0.4681), but the phase spreads over the whole box. Keep the round-7 start at 50.</li>
-<li><b>Depth 1.2 t + 50 Å:</b> on the thin datasets (1758, 1806) the object is one band, centred, falling off to both ends: contained. On 1816 and 1910 a second band of phase appears in the last ~100–150 Å of the box, separated from the main one by a minimum. After 100 iterations it cannot be told whether that is a real extension or phase collecting at the bottom slice, so no thickness is read from these profiles (the FWHM column is then meaningless). Longer runs in round 9 decide. The start defocus decides it, not the loss. 1910 started at the comb peak (entrance −230 Å) has a single centred band (half maximum 300 Å) with no bottom band, at 0.7 % higher loss. On 1857 it is the other way round: the tcBF start gives one band that ends sharply near 1000 Å, while the comb-peak start spreads to the bottom of the box (half maximum 1020 / 1260 Å), at the same loss. So after 100 iterations the depth profile depends on the C10 start at equal loss, and no depth or thickness should be read from it until longer runs agree from different starts. Thick datasets: 1858 is one contained band (520 / 940 Å); 1835's band reaches the top of its 480 Å box. Not a readout, an observation for round 9: on the contained profiles the lower half-maximum edge falls near BOTT's thickness (1758, 1806, 1835, 1858, 1857 from tcBF), while the upper edge sits below the box top (about 80 Å on 1758 and 1806, 150 Å on 1858, 400 Å on 1857; 1835 starts at the top), so the half-maximum width is mostly smaller than BOTT's t.</li>
+<li><b>Depth 1.2 t + 50 Å:</b> on the thin datasets (1758, 1806) the object is one band, centred, falling off to both ends: contained. On 1816 and 1910 a second band of phase appears in the last ~100–150 Å of the box, separated from the main one by a minimum. After 100 iterations it cannot be told whether that is a real extension or phase collecting at the bottom slice, so no thickness is read from these profiles (the FWHM column is then meaningless). Tuned, longer runs in round 10 decide. The start defocus decides it, not the loss. 1910 started at the comb peak (entrance −230 Å) has a single centred band (half maximum 300 Å) with no bottom band, at 0.7 % higher loss. On 1857 it is the other way round: the tcBF start gives one band that ends sharply near 1000 Å, while the comb-peak start spreads to the bottom of the box (half maximum 1020 / 1260 Å), at the same loss. So after 100 iterations the depth profile depends on the C10 start at equal loss, and no depth or thickness should be read from it until longer runs agree from different starts. Thick datasets: 1858 is one contained band (520 / 940 Å); 1835's band reaches the top of its 480 Å box. Not a readout, an observation for round 10: on the contained profiles the lower half-maximum edge falls near BOTT's thickness (1758, 1806, 1835, 1858, 1857 from tcBF), while the upper edge sits below the box top (about 80 Å on 1758 and 1806, 150 Å on 1858, 400 Å on 1857; 1835 starts at the top), so the half-maximum width is mostly smaller than BOTT's t.</li>
 <li><b>Round-7 settings on 1910</b> (10 Å slices, 128 px) reach 0.4732, between the 128 px and 256 px round-8 runs with 20 Å slices: the slice thickness change does not cost much, the window does.</li>
 <li><b>Memory:</b> 1835 (256 px × 48 layers) and 1857 (384 px × 63 layers) ran out of a 20 GB slice at batch 128; with batch × grad_accumulation = 128 they run. 1857 takes ~3 min per iteration on a 2g.20gb slice, so 100 iterations take ~5 h.</li>
 </ul>
 
+<p>How PtyRAD is doing with the values it is given, against round 7: the depth-summed phase of every reconstruction, one row per dataset.</p>
+<figure><img src="figures/r8_contact.png" alt="Contact sheet: one row per dataset (1758, 1806, 1816, 1835, 1857, 1858, 1910); first column the round-7 reconstruction, then the round-8 variants, each the depth-summed phase over a 30 Angstrom field with its final loss."><figcaption>Depth-summed phase at iteration 100, 30 Å field, own grey scale per panel. First column: round 7 (128 × 128 scan, 128 px window, C10 40 Å). Then the round-8 runs on the centred 64 × 64 sub-scan; framed: the round-8 default. Losses are comparable within a row of round-8 runs only.</figcaption></figure>
+<ul class="t">
+<li><b>Round 8 looks worse than round 7 on the thin datasets.</b> 1758 and 1806 resolve the dumbbells in round 7 and give elongated blobs in round 8, and the round-7 settings on the sub-scan (1758, 1910 "round-7 settings") are as blurred. The cause is the run, not the round-8 values: 4096 positions at batch 128 are 32 updates per iteration, against 128 for round 7's 16 384 positions, so 100 iterations here are worth ~25 of round 7.</li>
+<li><b>Batch 16 on the 64 × 64 sub-scan</b> gives 256 updates per iteration, more than round 7, at a smaller memory footprint (no gradient accumulation needed).</li>
+<li><b>The probe start has no astigmatism or coma.</b> The elongated, tilted blobs on 1758–1816 and 1910 may be uncorrected C12 / C21 / C23 (or under-convergence; the two are not separated yet). acBF fits C12 already (small, ±8 Å in simulation); a probe initialised with C12, C21 and C23 from an acBF fit is the next step.</li>
+<li><b>Thick crystals need the large window.</b> 1857 (998 Å) at 384 px is still noisy; the window and simu_Npix have to grow with thickness, which the round-8 window rule already does for the BO.</li>
+<li>Until PtyRAD is tuned it cannot judge the BOTT values: 1806 at the BOTT tilt and 2.5 mrad away gives the same loss and image.</li>
+</ul>
 </section>
 
 <section id="tcbf">
@@ -260,6 +290,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <li>At 500 Å every readout lands near entrance + 40 Å, not the mid-plane, perhaps because channelling ties the contrast to the entrance surface. Unexplained.</li>
 <li>Tilt is not absorbed into C12: the fitted C12 stays within ±8 Å at 0–20 mrad (one case 28 Å). A 20 mrad tilt moves the fitted C10 by +40 to +110 Å at 250 Å.</li>
 <li>On the real data the thin datasets (1758, 1806, 1816) give one broad peak near 170–220 Å; amorphous surface layers presumably break the comb. The thick ones (1857, 1858, 1910) are multimodal like the simulation. 1857's maximum at −260 Å is far from every other dataset.</li>
+<li><b>Expected:</b> tcBF/acBF assume a weak-phase object, so a trustworthy C10 to ~10 nm and a biased but bracketing estimate at ~20–25 nm is about what the method can promise; it is noted as a limit, not a failure.</li>
 <li><b>Use:</b> the tcBF value is a good C10 only below ~150 Å. Above that, the candidates are the comb peaks and the dips between them, to be ranked by a short PtyRAD run each. The targeted runs test that on 1758, 1857 and 1910.</li>
 </ul>
 </section>
@@ -367,28 +398,37 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 </section>
 
 <section id="round9">
-<h2>What changes for round 9</h2>
-<ul class="t">
-<li><b>Tilt:</b> a <code>bo.tilt_init</code> mode with the BF & DF seed and the candidate screen; bounds ±50 mrad.</li>
-<li><b>Thickness:</b> bounds and t<sub>max</sub> from I<sub>BF</sub> with the session offset; t<sub>max</sub> ≥ 1.6 × the estimate.</li>
-<li><b>Simulator:</b> window_px = 64·ceil(0.75 t<sub>max</sub>/64) for the BO; one exact thickness profile at the optimum.</li>
-<li><b>PtyRAD:</b> depth 1.2 t + 50 Å, window from the probe spread, gradient accumulation to fit the slice. C10 from tcBF below ~150 Å; on thicker datasets, short runs at the comb candidates. Then the long runs and the readouts.</li>
-<li><b>Open from round 8:</b> the 1804–1808 tilt offset; 1818 (zone axis beyond the disk: search outward along the dip direction); the bottom-of-box phase band in the 1816 and 1910 reconstructions; why the PtyRAD depth profile depends on the C10 start at equal loss (1857, 1910): longer runs from two starts.</li>
-</ul>
+<h2>Plan for rounds 9 and 10 (revised)</h2>
+<p>Round 9 is about BOTT (questions 1–3); round 10 about PtyRAD as the arbiter (question 4) and the thickness gap, which needs a trusted PtyRAD depth first.</p>
+<h3>Round 9: initial guess → BOTT result</h3>
+<ol class="t">
+<li><b>Implement the round-8 rule in <code>bo</code>:</b> a <code>bo.tilt_init</code> mode (BF & DF seed → ±6 mrad; else the candidate screen; screened loss &gt; 2.0 → ±50 mrad), thickness bounds and t<sub>max</sub> from I<sub>BF</sub> (t<sub>max</sub> ≥ 1.6 × the estimate), window_px = 64·ceil(0.75 t<sub>max</sub>/64) with one exact thickness profile at the optimum.</li>
+<li><b>BOTT as the general solver, with ground truth:</b> the full BO on frozen-phonon PACBEDs of known tilt (0–40 mrad, two directions) and thickness (100–1200 Å), with the init and with the bare ±50 mrad search: success rate, final error, evaluations to converge. The claim so far rests on the session, which has no ground truth.</li>
+<li><b>Re-fit the 29 datasets</b> from the new starts and record, per dataset, the start, the BOTT result, the distance between them and the evaluations used; compare with round 7.</li>
+<li><b>Open BOTT cases:</b> 1806 with θ and the probe aberrations free (the 1804–1808 offset); 1818 (zone axis beyond the disk); 1857 with t<sub>max</sub> from I<sub>BF</sub>; the region-dependent loss after 18:55.</li>
+<li>Before the re-fits: profile the A100 against the RTX 5000 Ada and size the pool (≤ 20 GPU jobs on altas).</li>
+</ol>
+<h3>Round 10: does a BOTT value give a good PtyRAD reconstruction?</h3>
+<ol class="t">
+<li><b>Tune PtyRAD</b> on the validation subset at fixed round-9 BOTT values: batch 16 on the 64 × 64 sub-scan (256 updates per iteration), a probe initialised with C12, C21 and C23 from acBF, window and simu_Npix grown with thickness, iterations to convergence, C10 from tcBF below ~10 nm and from the comb candidates above. Pass: resolved dumbbells, a contained depth profile, the same profile from two C10 starts.</li>
+<li><b>Question 4:</b> reconstruct at the BOTT values and at perturbed ones (tilt ±2–3 mrad on each axis, thickness ±20 %). Worse away from BOTT: the values are confirmed. Indifferent: PtyRAD cannot arbitrate at that level. Better elsewhere: BOTT is off, and by how much.</li>
+<li><b>Readouts</b> (θ 004, lean) on the tuned reconstructions.</li>
+<li><b>The BOTT / PtyRAD thickness gap</b> with frozen phonons, the cause of the I<sub>BF</sub> offset, and the tcBF behaviour at 500 Å.</li>
+</ol>
 </section>
 
 <section id="open">
 <h2>Open questions and blockers</h2>
 <ul class="t">
-<li>1804–1808: BOTT or the estimators? BOTT's loss prefers its tilt on all four (1.5–6.6 %); the zone axis read from the pattern (three estimators, the TDS spot) sits 2.5–3.4 mrad away; a static model fitted to phonon data is biased by only 0.4 mrad and the other way. Something not in BOTT's model (probe coma or astigmatism shifting the disk interior, the detector frame) is the next suspect; round 9 can fit 1806 with θ and the probe aberrations free.</li>
-<li>1857: BOTT's exact-engine profile keeps falling to 1300 Å, while I<sub>BF</sub> (822 Å) and the spot depth (708 Å) say thinner. It is not the missing TDS alone: a static model fitted to a 998 Å phonon pattern finds 979 Å (shape only) and 989 Å (absolute intensity). Something else in BOTT's comparison at large thickness (vacuum calibration, crop, detector blur): round 10.</li>
+<li>1804–1808: BOTT or the estimators? BOTT's loss prefers its tilt on all four (1.5–6.6 %); the zone axis read from the pattern (three estimators, the TDS spot) sits 2.5–3.4 mrad away; a static model fitted to phonon data is biased by only 0.4 mrad and the other way. Something not in BOTT's model (probe coma or astigmatism shifting the disk interior, the detector frame) is the next suspect; round 9 fits 1806 with θ and the probe aberrations free.</li>
+<li>1857: BOTT's exact-engine profile keeps falling to 1300 Å, while I<sub>BF</sub> (822 Å) and the thickness from the dip magnitude (708 Å) say thinner. It is not the missing TDS alone: a static model fitted to a 998 Å phonon pattern finds 979 Å (shape only) and 989 Å (absolute intensity). Something else in BOTT's comparison at large thickness (vacuum calibration, crop, detector blur): round 10.</li>
 <li>Why the tcBF focus follows the entrance at 500 Å is not explained.</li>
 <li>The I<sub>BF</sub> offset δ = 0.019 has no identified cause yet.</li>
-<li>Nothing blocks round 9.</li>
+<li>Nothing blocks round 9. Round 10 depends on PtyRAD tuning reaching the pass criteria.</li>
 </ul>
 </section>
 
-<footer>BOTT round 8 · 2026-12-09 · repo copy authoritative: <code>docs/reports/2026-12-09-bott-round8-report/index.html</code> on <code>chl-dev-s8-init</code> · figures from <code>scripts/analysis/session_za_overlay.py</code>, <code>za_spot_contrast.py</code>, <code>validate_tilt_estimators.py</code>, <code>plot_bf_thickness.py</code>, <code>plot_tcbf_c10.py</code>, <code>plot_window_bench.py</code>, <code>ptyrad_r8_compare.py</code></footer>
+<footer>BOTT round 8 · 2026-12-09 · repo copy authoritative: <code>docs/reports/2026-12-09-bott-round8-report/index.html</code> on <code>chl-dev-s8-init</code> · figures from <code>scripts/analysis/session_za_overlay.py</code>, <code>za_spot_contrast.py</code>, <code>validate_tilt_estimators.py</code>, <code>plot_bf_thickness.py</code>, <code>plot_tcbf_c10.py</code>, <code>plot_window_bench.py</code>, <code>ptyrad_r8_compare.py</code>, <code>za_dip_rows.py</code>, <code>ptyrad_r8_contact.py</code></footer>
 </div>
 </body>
 </html>
