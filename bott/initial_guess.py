@@ -19,10 +19,14 @@ Tilt
 """
 from __future__ import annotations
 
+import logging
+import time
 from dataclasses import dataclass
 from math import ceil
 
 import numpy as np
+
+log = logging.getLogger(__name__)
 
 
 # -- thickness --------------------------------------------------------------------------------------------------------
@@ -134,8 +138,10 @@ def screen(candidates, loss_fn, half_mrad=3.0, n=5):
     """Refine every candidate on an n x n grid of +-half_mrad by loss_fn(tilt_y, tilt_x) -> float; pick the lowest."""
     off = np.linspace(-half_mrad, half_mrad, n)
     out, n_eval = [], 0
-    for c in candidates:
+    log.info(f"tilt screen: {len(candidates)} candidates x {n * n} points (+-{half_mrad} mrad)")
+    for i, c in enumerate(candidates):
         best = (np.inf, None)
+        t0 = time.perf_counter()
         for dy in off:
             for dx in off:
                 ty, tx = c["tilt"][0] + dy, c["tilt"][1] + dx
@@ -144,6 +150,8 @@ def screen(candidates, loss_fn, half_mrad=3.0, n=5):
                 if v < best[0]:
                     best = (v, (float(ty), float(tx)))
         out.append({**c, "loss": best[0], "tilt_refined": best[1]})
+        log.info(f"tilt screen {i + 1}/{len(candidates)} {c['name']} ({c['tilt'][0]:+.2f}, {c['tilt'][1]:+.2f}): best "
+                 f"{best[0]:.4f} at ({best[1][0]:+.2f}, {best[1][1]:+.2f}) mrad, {time.perf_counter() - t0:.0f} s")
     k = int(np.argmin([c["loss"] for c in out]))
     return {"candidates": out, "best": {"name": out[k]["name"], "tilt": out[k]["tilt_refined"], "loss": out[k]["loss"],
                                         "start": out[k]["tilt"]}, "n_evaluations": n_eval}
