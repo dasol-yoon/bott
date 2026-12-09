@@ -108,6 +108,8 @@ class Simulator:
         self._vacuum = None
         self.engine = sm.get("engine", "abtem")
         self._fast = None
+        self._exact = None
+        self._vacuum_exact = None
 
     # -- construction -------------------------------------------------------------------------------------------
     def atoms(self):
@@ -194,15 +196,45 @@ class Simulator:
         n = int(np.ceil(n / self.every) * self.every)
         return max(self.every, min(n, self.n_slices_max))
 
+    def window_px(self):
+        """``simulation.window_px`` with ``auto`` resolved: the round-8 rule for the probe spread to t_max
+        (bott.initial_guess.window_px), or None (full canvas) when that would not be smaller than the canvas."""
+        wp = self.sm.get("window_px")
+        if wp != "auto":
+            return wp
+        from bott.initial_guess import window_px
+        if self.sm.get("grid", "commensurate") == "commensurate" and not self.rotate_atoms_deg:
+            canvas = self.gpts()
+            dx = max(self.cell_lengths[i] / self.px_per_cell(i) for i in range(2))
+        else:
+            dx = float(self.sm["lateral_sampling_A"])
+            canvas = tuple(int(np.ceil(self.reps[i] * self.cell_lengths[i] / dx)) for i in range(2))
+        w = window_px(self.t_max, dx, float(self.sm["semiangle_mrad"]))
+        return None if w >= min(canvas) else w
+
     def fast_engine(self):
         """The :class:`bott.fastsim.FastEngine` of ``simulation.engine: cupy`` (built on first use)."""
         if self._fast is None:
             from bott.fastsim import FastEngine
-            self._fast = FastEngine(self, window_px=self.sm.get("window_px"))
+            self._fast = FastEngine(self, window_px=self.window_px())
         return self._fast
 
-    def vacuum(self):
-        """The incident probe's diffraction pattern (thickness 0), same grid as stack()."""
+    def exact_engine(self):
+        """A full-canvas FastEngine sharing this simulator's potential (the window engine's exact reference)."""
+        if self.window_px() is None:
+            return self.fast_engine()
+        if self._exact is None:
+            from bott.fastsim import FastEngine
+            self._exact = FastEngine(self, window_px=None)
+        return self._exact
+
+    def vacuum(self, exact=False):
+        """The incident probe's diffraction pattern (thickness 0), same grid as stack(). exact: the full-canvas
+        engine's (differs from a window engine's, whose coarser k-grid softens the disk edge)."""
+        if exact and self.engine == "cupy" and self.window_px() is not None:
+            if self._vacuum_exact is None:
+                self._vacuum_exact = self.exact_engine().vacuum()
+            return self._vacuum_exact
         if self._vacuum is None and self.engine == "cupy":
             self._vacuum = self.fast_engine().vacuum()
         if self._vacuum is None:
@@ -212,15 +244,16 @@ class Simulator:
             self._vacuum = (abtem_to_yx(dp.array), dp.angular_sampling[::-1])
         return self._vacuum
 
-    def stack(self, tilt_y, tilt_x, t_stop=None) -> SimStack:
+    def stack(self, tilt_y, tilt_x, t_stop=None, exact=False) -> SimStack:
         """Position-averaged PACBED at every exit plane in [0, t_stop], crystal frame, object tilt (tilt_y, tilt_x).
-        With frozen phonons, also averaged over the configurations."""
+        With frozen phonons, also averaged over the configurations. exact: the full canvas even with a window."""
         t_stop = self.t_max if t_stop is None else float(t_stop)
         pots = self.potential()
         pots = pots if isinstance(pots, list) else [pots]
         n = self.n_slices_for(t_stop)
         if self.engine == "cupy":
-            return SimStack(*self.fast_engine().stack(tilt_y, tilt_x, n))
+            eng = self.exact_engine() if exact else self.fast_engine()
+            return SimStack(*eng.stack(tilt_y, tilt_x, n))
         acc, thick, samp = None, None, None
         for pot in pots:
             arr, thick, samp = self._stack_one(pot[:n], tilt_y, tilt_x)

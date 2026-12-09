@@ -27,12 +27,19 @@ import numpy as np
 
 # -- thickness --------------------------------------------------------------------------------------------------------
 
-def ibf_ratio(pattern, center_px, mrad_per_px, vacuum_counts, r_mrad=28.0):
-    """Sum of the pattern within r_mrad of center_px (row, col), over the vacuum counts (dose-scaled)."""
-    p = np.asarray(pattern, float)
+def _within(img, center_px, mrad_per_px, r_mrad):
+    p = np.asarray(img, float)
     rr, cc = np.indices(p.shape)
-    k = np.hypot(rr - center_px[0], cc - center_px[1]) * mrad_per_px
-    return float(p[k <= r_mrad].sum() / vacuum_counts)
+    return float(p[np.hypot(rr - center_px[0], cc - center_px[1]) * mrad_per_px <= r_mrad].sum())
+
+
+def ibf_ratio(pattern, center_px, mrad_per_px, vacuum, vacuum_center_px, dose_scale=1.0, r_mrad=28.0):
+    """I_BF(r) of the pattern over I_BF(r) of the vacuum (about its own centre) times the dose scale.
+
+    The same quantity as the simulated curves, I_BF(r, t) / I_BF(r, incident probe): the vacuum's fraction within r
+    (0.87 at 28 mrad on the 2026-09-09 session, through the disk edge and the detector blur) cancels."""
+    return _within(pattern, center_px, mrad_per_px, r_mrad) / (
+        dose_scale * _within(vacuum, vacuum_center_px, mrad_per_px, r_mrad))
 
 
 @dataclass

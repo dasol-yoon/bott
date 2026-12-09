@@ -10,11 +10,14 @@ TABLE = REPO / "data/si/ibf_curves_si110_300kV_30mrad.npz"
 
 # -- thickness from the integrated BF intensity -------------------------------------------------------------------
 
-def test_ibf_ratio_of_a_uniform_disk():
+def test_ibf_ratio_is_relative_to_the_vacuum_within_the_same_radius():
     rr, cc = np.indices((81, 81))
-    p = (np.hypot(rr - 40, cc - 40) <= 30).astype(float)          # 1 mrad/px, all intensity within 30 mrad
-    assert ig.ibf_ratio(p, (40, 40), 1.0, p.sum(), r_mrad=35) == pytest.approx(1.0)
-    assert ig.ibf_ratio(p, (40, 40), 1.0, p.sum(), r_mrad=15) == pytest.approx((np.pi * 15 ** 2) / p.sum(), rel=0.03)
+    vac = (np.hypot(rr - 40, cc - 40) <= 30).astype(float)          # 1 mrad/px, all intensity within 30 mrad
+    pat = 0.9 * np.roll(vac, 1, axis=0)                              # 10 % lost, disk 1 px off: its own centre
+    assert ig.ibf_ratio(pat, (41, 40), 1.0, vac, (40, 40), r_mrad=28) == pytest.approx(0.9)
+    assert ig.ibf_ratio(pat, (41, 40), 1.0, vac, (40, 40), dose_scale=0.9, r_mrad=28) == pytest.approx(1.0)
+    # same quantity as the simulated curves: I_BF(r, t) / I_BF(r, incident probe), not over the vacuum's total
+    assert ig.ibf_ratio(vac, (40, 40), 1.0, vac, (40, 40), r_mrad=15) == pytest.approx(1.0)
 
 
 def test_thickness_from_ibf_inverts_the_table_and_applies_the_offset():

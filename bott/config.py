@@ -59,7 +59,9 @@ DEFAULTS = {
         # abtem = abTEM's Dask multislice (reference); cupy = bott/fastsim.py, the same physics without Dask, summing
         # positions as it goes (matches abTEM to float32 rounding, several times faster, far less memory)
         "engine": "abtem",
-        "window_px": None,                 # cupy only: null = full canvas (exact) | Np (Np x Np) | [Nx, Ny] window
+        # cupy only: null = full canvas (exact) | Np (Np x Np) | [Nx, Ny] window | auto = the round-8 rule, wide enough
+        # for the probe spread to t_max (bott.initial_guess.window_px; the full canvas when it would not be smaller)
+        "window_px": None,
     },
     "postprocess": {
         "resample": {"oversample": 8},
@@ -73,12 +75,22 @@ DEFAULTS = {
         "n_init": 7,
         "max_iter": 50,
         "manual_init": [],
-        # Initial tilt from the PACBED's zone-axis centre (bott/laue.py): none | laue (concentric arcs; unstable on
-        # real data) | symmetry (2-fold centre) | auto (= symmetry, with the fallback below when the gate fails). The
-        # tilt bounds become estimate +- tilt_init_halfwidth_mrad (inside bo.params); the estimate is the first point.
+        # Initial tilt from the PACBED's zone-axis centre: none | laue (concentric arcs; unstable on real data) |
+        # symmetry (2-fold centre) | auto (= symmetry, with the fallback below when the gate fails) | bfdf (round 8,
+        # bott/initial_guess.py: BF-dip and DF 2-fold agree -> seed; else screen the candidates by the loss; a screened
+        # loss above tilt_init_screen.max_loss -> fallback). The tilt bounds become estimate +- tilt_init_halfwidth_mrad
+        # (inside bo.params); the estimate is the first point.
         "tilt_init": "none",
         "tilt_init_halfwidth_mrad": 4.0,
-        "tilt_init_fallback_mrad": None,   # auto without a centre: null = keep bo.params | v = tilt bounds +-v (inside them)
+        "tilt_init_fallback_mrad": None,   # no trusted estimate: null = keep bo.params | v = tilt bounds +-v (inside them)
+        "tilt_init_agree_mrad": 3.0,       # bfdf: BF and DF estimates closer than this seed the BO
+        "tilt_init_screen": {"half_mrad": 3.0, "n": 5, "max_loss": None},   # bfdf: grid per candidate; null = trust any
+        # Thickness range from the experimental pattern: none (bo.params.thickness_A) | ibf (integrated BF intensity over
+        # the vacuum, inverted on frozen-phonon curves at the tilt estimate; the range is [lo_factor x, hi_factor x]
+        # the estimate, inside bo.params, and simulation.thickness.max_A follows its top)
+        "thickness_init": "none",
+        "thickness_init_ibf": {"path": None, "radius_mrad": 28.0, "offset": 0.0, "lo_factor": 0.6, "hi_factor": 1.6},
+        "polish_exact": True,              # with a simulator window: the final thickness profile on the full canvas
         "trial": 0,
         "thickness_mode": "profile",        # direct | profile (thickness from the exit-plane stack, Stage 5b)
         "reduction": {"type": "square", "num_tiles": 3},
@@ -91,7 +103,8 @@ DEFAULTS = {
     "output": {"dir": None, "save_patterns": False, "cache": True},
 }
 
-PATH_KEYS = [("experiment", "pattern"), ("experiment", "vacuum"), ("specimen", "cif"), ("output", "dir")]
+PATH_KEYS = [("experiment", "pattern"), ("experiment", "vacuum"), ("specimen", "cif"), ("output", "dir"),
+             ("bo", "thickness_init_ibf")]
 ENUMS = {
     ("experiment", "preprocess", "flip"): {"none", "ud", "lr", "transpose", "rot180", "antitranspose"},
     ("calibration", "sampling", "method"): {"bf_disk", "fixed"},
@@ -205,13 +218,24 @@ def validate(cfg: dict) -> dict:
     for k in ("thickness_A", "tilt_y_mrad", "tilt_x_mrad"):
         if cfg["bo"]["params"][k] is None:
             raise ConfigError(f"bo.params.{k} is required")
-    if cfg["bo"]["tilt_init"] not in ("none", "laue", "symmetry", "auto"):
-        raise ConfigError(f"bo.tilt_init must be none, laue, symmetry or auto, got {cfg['bo']['tilt_init']!r}")
+    b = cfg["bo"]
+    if b["tilt_init"] not in ("none", "laue", "symmetry", "auto", "bfdf"):
+        raise ConfigError(f"bo.tilt_init must be none, laue, symmetry, auto or bfdf, got {b['tilt_init']!r}")
+    sc = b["tilt_init_screen"]
+    if not (int(sc["n"]) >= 2 and float(sc["half_mrad"]) > 0):
+        raise ConfigError(f"bo.tilt_init_screen needs n >= 2 and half_mrad > 0, got {sc!r}")
+    if b["thickness_init"] not in ("none", "ibf"):
+        raise ConfigError(f"bo.thickness_init must be none or ibf, got {b['thickness_init']!r}")
+    if b["thickness_init"] == "ibf":
+        p = b["thickness_init_ibf"].get("path")
+        if p is None or not Path(p).exists():
+            raise ConfigError(f"bo.thickness_init = ibf needs bo.thickness_init_ibf.path (an existing curve table), got {p!r}")
     sm = cfg["simulation"]
     if sm["engine"] not in ("abtem", "cupy"):
         raise ConfigError(f"simulation.engine must be abtem or cupy, got {sm['engine']!r}")
-    if sm["window_px"] is not None and (sm["engine"] != "cupy" or min(np.atleast_1d(sm["window_px"])) < 16):
-        raise ConfigError("simulation.window_px needs simulation.engine: cupy and at least 16 px")
+    if sm["window_px"] is not None and (sm["engine"] != "cupy" or
+                                        (sm["window_px"] != "auto" and min(np.atleast_1d(sm["window_px"])) < 16)):
+        raise ConfigError("simulation.window_px needs simulation.engine: cupy and at least 16 px (or auto)")
     if cfg["bo"]["params"]["thickness_A"][1] > cfg["simulation"]["thickness"]["max_A"]:
         raise ConfigError("bo.params.thickness_A upper bound exceeds simulation.thickness.max_A")
     blur = cfg["postprocess"]["detector_blur"]

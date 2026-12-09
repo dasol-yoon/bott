@@ -63,3 +63,23 @@ def test_bo_defaults_are_thompson_sampling_in_profile_mode():
     assert DEFAULTS["bo"]["algo"] == "TS" and DEFAULTS["bo"]["thickness_mode"] == "profile"
     base = yaml.safe_load((Path(__file__).parents[1] / "configs" / "_base.yaml").read_text())
     assert base["bo"]["algo"] == "TS" and base["bo"]["thickness_mode"] == "profile"
+
+
+@pytest.mark.parametrize("ov,msg", [
+    ("bo.tilt_init=bogus", "tilt_init"), ("bo.thickness_init=bogus", "thickness_init"),
+    ("bo.thickness_init=ibf", "thickness_init_ibf.path"), ("simulation.window_px=auto", "cupy"),
+    ("bo.tilt_init_screen.n=1", "tilt_init_screen"),
+])
+def test_round9_init_validation(files, ov, msg):
+    with pytest.raises(ConfigError, match=msg):
+        load_config(files / "configs/run.yaml", [ov])
+
+
+def test_round9_init_options_accepted_and_curve_path_resolved(files):
+    (files / "data/curves.npz").write_bytes(b"")
+    cfg = load_config(files / "configs/run.yaml", [
+        "bo.tilt_init=bfdf", "bo.thickness_init=ibf", f"bo.thickness_init_ibf.path={files}/data/curves.npz",
+        "simulation.engine=cupy", "simulation.window_px=auto"])
+    assert cfg["bo"]["thickness_init_ibf"]["path"] == str(files / "data/curves.npz")
+    assert cfg["bo"]["tilt_init_agree_mrad"] == 3.0 and cfg["bo"]["polish_exact"] is True
+    assert cfg["bo"]["tilt_init_screen"] == {"half_mrad": 3.0, "n": 5, "max_loss": None}

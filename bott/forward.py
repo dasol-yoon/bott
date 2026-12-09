@@ -39,6 +39,7 @@ class ForwardModel:
         self.mode = pp["intensity"]["mode"]
         self.scale = float(pp["intensity"]["scale"])
         self._cache = OrderedDict()
+        self._sigma_exact = None
         self.cache_size = cache_size
         self.n_sim = 0
         blur = pp["detector_blur"]
@@ -51,25 +52,37 @@ class ForwardModel:
             self.det.sigma = float(blur["sigma_px"])
 
     # -- references ---------------------------------------------------------------------------------------------
-    def sim_vacuum(self, blurred=True):
-        """Simulated vacuum on the experimental vacuum's own grid (its disk centre; a separate scan)."""
-        vac, samp = self.sim.vacuum()
-        self.det_vac.sigma = self.det.sigma
+    def sim_vacuum(self, blurred=True, exact=False):
+        """Simulated vacuum on the experimental vacuum's own grid (its disk centre; a separate scan).
+        exact: from the full-canvas engine, blurred with its own fitted sigma (see sigma_exact)."""
+        vac, samp = self.sim.vacuum(exact=exact)
+        self.det_vac.sigma = self.sigma_exact if (exact and blurred) else self.det.sigma
         out = self.det_vac.resample(vac, samp, 0.0)
         return _np(self.det_vac.blur(out) if blurred else out)
 
-    def fit_blur(self):
+    def fit_blur(self, exact=False):
         if self.exp.vacuum is None:
             raise ValueError("detector_blur = auto needs an experimental vacuum reference")
-        return fit_blur_sigma(self.exp.vacuum, self.sim_vacuum(blurred=False))
+        return fit_blur_sigma(self.exp.vacuum, self.sim_vacuum(blurred=False, exact=exact))
 
-    def target(self, exp=None):
+    @property
+    def sigma_exact(self):
+        """Detector blur for the full-canvas engine. With detector_blur auto and a simulator window the two differ:
+        the window's coarser k-grid already softens the disk edge, so its fitted sigma is smaller (1758: 0.61 px at
+        256 px against 0.68 px on the full canvas). Otherwise the same sigma."""
+        if self._sigma_exact is None:
+            auto = self.cfg["postprocess"]["detector_blur"] == "auto"
+            windowed = self.sim.engine == "cupy" and self.sim.window_px() is not None
+            self._sigma_exact = self.fit_blur(exact=True)[0] if (auto and windowed) else self.det.sigma
+        return self._sigma_exact
+
+    def target(self, exp=None, exact=False):
         """The experimental pattern (``exp``, default the one this model was built for) in the units of
-        :meth:`pattern` (float64)."""
+        :meth:`pattern` (float64). exact: in the units of the full-canvas engine (stack(exact=True))."""
         exp = self.exp if exp is None else exp
         g = exp.pattern.astype(np.float64)
         if self.mode == "vacuum_calibrated":
-            return g / exp.vacuum_counts * self.sim_vacuum().sum() * self.scale
+            return g / exp.vacuum_counts * self.sim_vacuum(exact=exact).sum() * self.scale
         if self.mode == "sum":
             return g / g.sum() * self.scale
         return g
@@ -92,13 +105,21 @@ class ForwardModel:
         self._cache.move_to_end(key)
         return st
 
-    def stack(self, tilt_y, tilt_x, theta=0.0, t_stop=None):
-        """All exit planes up to t_stop on the experimental grid: (patterns (n, M, N) float64, thickness (n,))."""
+    def stack(self, tilt_y, tilt_x, theta=0.0, t_stop=None, exact=False):
+        """All exit planes up to t_stop on the experimental grid: (patterns (n, M, N) float64, thickness (n,)).
+        exact: the full-canvas engine even when simulation.window_px is set (not cached)."""
         t_stop = self.sim.t_max if t_stop is None else t_stop
         tyc, txc = detector_to_crystal_tilt(tilt_y, tilt_x, theta)
-        st = self.raw_stack(tyc, txc, t_stop)
+        st = self.sim.stack(tyc, txc, t_stop, exact=True) if exact else self.raw_stack(tyc, txc, t_stop)
         n = int(np.searchsorted(st.thickness_A, t_stop - 1e-6)) + 1
-        P = self.det(st.patterns[:n], st.sampling_mrad, theta)
+        if exact:
+            s0, self.det.sigma = self.det.sigma, self.sigma_exact
+            try:
+                P = self.det(st.patterns[:n], st.sampling_mrad, theta)
+            finally:
+                self.det.sigma = s0
+        else:
+            P = self.det(st.patterns[:n], st.sampling_mrad, theta)
         return self._finish(_np(P)), st.thickness_A[:n]
 
     def pattern(self, thickness, tilt_y, tilt_x, theta=0.0):
