@@ -260,7 +260,8 @@ def run(cfg, problem=None):
     log.info(f"BO {b['algo']} trial {trial}: params {pr.names} bounds {pr.bounds} -> {out}")
     meta = {"names": pr.names, "bounds": pr.bounds, "theta0": pr.theta0, "theta_period_deg": pr.theta_period,
             "profile": pr.profile, "t_range": pr.t_range, "exp_info": pr.exp.info, "mrad_per_px": pr.exp.mrad_per_px,
-            "blur_sigma_px": pr.fm.det.sigma, "tilt_init": pr.tilt_init, "thickness_init": pr.thickness_init,
+            "blur_sigma_px": pr.fm.det.sigma, "blur_sigma_detector_px": pr.fm.sigma_detector,
+            "blur_sigma_window_px": pr.fm.sigma_window, "tilt_init": pr.tilt_init, "thickness_init": pr.thickness_init,
             "window_px": pr.fm.sim.window_px() if pr.fm.sim.engine == "cupy" else None,
             "config": cfg, "config_effective": pr.cfg}
     res = run_bo(pr.evaluate, pr.names, pr.bounds, pr.objective, algo=b["algo"], trial=trial, n_init=b["n_init"],

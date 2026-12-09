@@ -47,6 +47,10 @@ def main(argv=None):
     print(f"BO params {pr.names} bounds {pr.bounds}; theta0 {pr.theta0} deg, theta period {pr.theta_period} deg")
     if s.engine == "cupy":
         print(f"simulator window: {s.window_px() or 'full canvas'}")
+    fm = pr.fm
+    print(f"detector blur: PSF sigma {fm.sigma_detector:.3f} detector px; applied {fm.det.sigma:.3f} px "
+          f"(the window's own k-blur {fm.sigma_window:.3f} px absorbed)" if fm.sigma_window > 0 else
+          f"detector blur: PSF sigma {fm.sigma_detector:.3f} detector px")
     if pr.thickness_init is not None:
         th = pr.thickness_init
         print(f"thickness init (I_BF {th['ibf']:.4f}, offset {th['offset']}): estimates "

@@ -67,14 +67,29 @@ class ForwardModel:
 
     @property
     def sigma_exact(self):
-        """Detector blur for the full-canvas engine. With detector_blur auto and a simulator window the two differ:
-        the window's coarser k-grid already softens the disk edge, so its fitted sigma is smaller (1758: 0.61 px at
-        256 px against 0.68 px on the full canvas). Otherwise the same sigma."""
+        """Detector blur for the full-canvas engine: the detector PSF (sigma_detector). With detector_blur auto and a
+        simulator window the two differ: the window's coarser k-grid already softens the disk edge, so its fitted
+        sigma is smaller (1758: 0.61 px at 256 px against 0.68 px on the full canvas; see sigma_window). Otherwise
+        the same sigma."""
         if self._sigma_exact is None:
             auto = self.cfg["postprocess"]["detector_blur"] == "auto"
             windowed = self.sim.engine == "cupy" and self.sim.window_px() is not None
             self._sigma_exact = self.fit_blur(exact=True)[0] if (auto and windowed) else self.det.sigma
         return self._sigma_exact
+
+    @property
+    def sigma_detector(self):
+        """The detector PSF, sigma in detector pixels: with detector_blur auto, the fit against the full-canvas
+        simulation (finely sampled in k), whatever engine or window runs; otherwise the configured sigma."""
+        return self.sigma_exact
+
+    @property
+    def sigma_window(self):
+        """The window engine's own blur in detector pixels, from sampling the pattern on its coarser k-grid (k-step
+        1/window): sigma_applied^2 + sigma_window^2 = sigma_detector^2 (1758: 0.30 px at 256, 0.39 px at 192). The
+        window engine applies its own fit, sigma_applied = det.sigma, which absorbs it. 0 on the full canvas or
+        with a fixed sigma."""
+        return float(np.sqrt(max(self.sigma_detector ** 2 - self.det.sigma ** 2, 0.0)))
 
     def target(self, exp=None, exact=False):
         """The experimental pattern (``exp``, default the one this model was built for) in the units of
