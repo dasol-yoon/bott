@@ -41,8 +41,9 @@ with their status (user, 2026-12-09).
 |---|---|---|---|---|
 | 7 | 2-fold centre with a gate; fallback +-17, then a hand-set wide pass | per dataset in the round-7 report | 2-fold within 3.5 mrad on 18/29 | 29 reconstructions; 25 flagged for re-run |
 | 8 | BF & DF seed (sim 24/24, data 19/29 within 3.3 mrad); candidate screen by windowed loss (9/13, failures flagged); I_BF thickness (56 A rms); window rule | seed 19, screen 9, wide search 4 (proposed, not yet run) | measured against round-7 BOTT only; BOTT's tilt has the lowest loss of every start (13/13, 4/4 on 1804-1808) | not answerable: reconstructions limited by PtyRAD settings (sub-scan updates, aberration-free probe); 2.5 mrad not resolved (1806) |
-| 9 | implement in `bo`; end-to-end BO on simulated patterns of known tilt/thickness | recorded per dataset | re-fit of all 29 from the new starts | - |
-| 10 | - | - | - | PtyRAD tuned, then BOTT values vs perturbed values |
+| 9 | implement in `bo`; PACBED sensitivity to tilt, thickness, C10, C12, C21, C23 (exploratory) | recorded per dataset | re-fit of all 29 from the new starts: a new set of estimates | - |
+| 10 | - | - | - | PtyRAD fine-tuned, so BOTT accuracy can be gauged later |
+| 11 | - | - | BOTT end to end on simulated patterns of known tilt / thickness | BOTT values vs perturbed values, if PtyRAD passes round 10 |
 
 ## Ground rules
 
@@ -555,7 +556,7 @@ Validation subset (failure modes of round 7):
   2.5-3.4 mrad away; the TDS-free model is biased by only 0.4 mrad (other direction). Open.
 - 5: paraxial propagator error <= 0.6 % at 50 mrad, 1000 A; tilt bias <= 0.03 mrad. +-50 mrad is safe.
 - 6: I_BF(28)/vacuum + one session offset (0.019 +- 0.005) gives thickness to 56 A rms (17 %). 1857: I_BF says
-  ~820 A, BOTT's exact profile runs to 1300 A (round 10).
+  ~820 A, BOTT's exact profile runs to 1300 A (round 11).
 - 7-10: depth 1.2 t + 50 A contains the object (thin datasets, 100 iterations). tcBF C10 is the mid-plane only
   below ~150 A; thicker crystals give a comb of peaks (+-50-110 A at 250 A). PtyRAD batch via grad_accumulation.
 - 12: window_px >= 0.75 t_max [A] at dx 0.10 A: 256 px exact to ~340 A (9x), 384 px to ~510 A (3.9x).
@@ -567,44 +568,50 @@ Validation subset (failure modes of round 7):
   sub-scan at batch 128 = 32 updates per iteration vs 128 in round 7); the probe start has no C12 / C21 / C23; thick
   crystals need the larger window. Tuning before PtyRAD can arbitrate.
 
-Deferred to round 10: the BOTT / PtyRAD thickness gap (frozen phonons, intensity outside the detector); treated as
+Deferred to round 11 (was 10; revised 2026-12-09): the BOTT / PtyRAD thickness gap (frozen phonons, intensity outside the detector); treated as
 a systematic bias until then.
 
-## Round 9 (planned, revised 2026-12-09): initial guess -> BOTT result (core questions 1-3)
+## Round 9 (planned, revised 2026-12-09): refine and redo the BOTT pipeline on the experimental data (questions 1-3)
 
-Goal: put the round-8 initialisation into BOTT, test BOTT as the general solver against ground truth, and re-fit the
-session recording start, result and the distance between them. No PtyRAD runs.
+Goal (user, 2026-12-09): optimise on the experimental data now. Put the round-8 initialisation into BOTT, re-fit the
+session and give a new set of estimates, recording start, result and the distance between them. Full simulation
+evaluation is deferred to round 11. No PtyRAD runs.
 
-0. **Before the re-fits.** Profile the A100 against the RTX 5000 Ada (the A100 was slower in round 7) and size the
-   work-pool split, staying at most 20 GPU jobs on altas.
 1. **Implement the round-8 rule in `bo`.** A `bo.tilt_init` mode: BF & DF agree to 3 mrad -> bounds +-6 mrad about
    their mean; else refine the candidates on a +-3 mrad grid with the 256 px window and seed at the best one;
    screened loss > 2.0 -> the wide +-50 mrad search. Thickness bounds and t_max from I_BF with the session offset
    (t_max >= 1.6 x the estimate). window_px = 64 ceil(0.75 t_max / 64), one exact thickness profile at the optimum.
    Round 7 behaviour stays available.
-2. **BOTT as the general solver, with ground truth.** The full BO on frozen-phonon PACBEDs of known tilt (0-40 mrad,
-   two directions) and thickness (100-1200 A), with the init and with the bare +-50 mrad search: success rate, final
-   error, evaluations to converge. The general-solver claim so far rests on the session, which has no ground truth.
-3. **Re-fit all 29 test datasets** from the new starts. Per dataset: the start (method, value, bounds), the BOTT
-   result, the start -> result distance, the evaluations used, and the comparison with round 7.
+2. **Re-fit all 29 test datasets** from the new starts: the new set of estimates. Per dataset: the start (method,
+   value, bounds), the BOTT result, the start -> result distance, the evaluations used, and the change from round 7.
+3. **Exploratory: how the PACBED changes with tilt, thickness and aberrations (C10, C12, C21, C23).** Simulated
+   patterns on grids of each parameter around session values: which features each one moves (disk interior, edge,
+   dip, Kikuchi bands), how strongly against the loss, and which pairs trade off (tilt against C21 coma, thickness
+   against C10). It tells whether the aberrations belong in the BO and bears on the 1804-1808 offset.
 4. **Open BOTT cases.** 1806 with theta and the probe aberrations free (the 1804-1808 offset); 1818 (zone axis beyond
    the disk: search outward along the dip direction); 1857 with t_max from I_BF; 1744 (108 A); the region-dependent
    loss (every dataset after 18:55 has loss 1.3-1.7 against 0.5-0.9 before; check whether it survives the re-fit).
 
-## Round 10 (planned 2026-12-09): does a BOTT value give a good PtyRAD reconstruction? (core question 4)
+## Round 10 (planned, revised 2026-12-09): fine-tune the PtyRAD reconstructions (toward question 4)
 
-Goal: make PtyRAD good enough to arbitrate, then test the BOTT values with it. The BOTT / PtyRAD thickness gap needs a
-trusted PtyRAD depth, so it is here too.
+Goal (user, 2026-12-09): reconstructions good enough to gauge BOTT accuracy later. Run at the round-9 BOTT values.
 
-1. **Tune PtyRAD** on the validation subset at fixed round-9 BOTT values: batch 16 on the 64 x 64 sub-scan (256
-   updates per iteration; or the full scan), a probe initialised with C12, C21 and C23 from acBF, window and
-   simu_Npix grown with thickness, iterations to convergence, depth 1.2 t + 50 A, C10 from tcBF below ~10 nm and from
-   the comb candidates above. Pass: resolved dumbbells in the depth sum, a contained depth profile, the same profile
-   from two C10 starts.
-2. **Question 4.** Reconstruct at the BOTT values and at perturbed ones (tilt +-2-3 mrad on each axis, thickness
-   +-20 %). Worse away from BOTT: the values are confirmed. Indifferent: PtyRAD cannot arbitrate at that level.
-   Better elsewhere: BOTT is off, by how much and why.
-3. **Readouts** (theta 004, lean) on the tuned reconstructions; the re-run check on every reconstruction.
-4. **The BOTT / PtyRAD thickness gap** with frozen phonons (BOTT with phonons from the static optimum, intensity
-   outside the detector); the cause of the I_BF offset delta; the tcBF behaviour at 500 A; the depth profile that
+1. **Tune PtyRAD** on the validation subset: batch 16 on the 64 x 64 sub-scan (256 updates per iteration; or the
+   full scan), a probe initialised with C12, C21 and C23 from acBF, window and simu_Npix grown with thickness,
+   iterations to convergence, depth 1.2 t + 50 A, C10 from tcBF below ~10 nm and from the comb candidates above.
+   Pass: resolved dumbbells in the depth sum, a contained depth profile, the same profile from two C10 starts.
+2. **Settle what the round-8 runs left open:** the bottom-of-box phase band (1816, 1910) and the depth profile that
    depends on the C10 start at equal loss (1857, 1910).
+3. **Readouts** (theta 004, lean) and the re-run check on the tuned reconstructions; the session re-run at the
+   round-9 values once the settings pass.
+
+## Round 11 (planned 2026-12-09): simulation evaluation and arbitration
+
+1. **BOTT as the general solver, with ground truth.** The full BO on frozen-phonon PACBEDs of known tilt (0-40 mrad,
+   two directions) and thickness (100-1200 A), with the init and with the bare +-50 mrad search: success rate, final
+   error, evaluations to converge.
+2. **Question 4**, if PtyRAD passed round 10: reconstruct at the BOTT values and at perturbed ones (tilt +-2-3 mrad
+   on each axis, thickness +-20 %). Worse away from BOTT: confirmed. Indifferent: PtyRAD cannot arbitrate at that
+   level. Better elsewhere: BOTT is off, by how much and why.
+3. **The BOTT / PtyRAD thickness gap** with frozen phonons (BOTT with phonons from the static optimum, intensity
+   outside the detector); the cause of the I_BF offset delta; the tcBF behaviour at 500 A.

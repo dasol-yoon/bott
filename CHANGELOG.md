@@ -27,8 +27,9 @@ All notable changes to this project will be documented in this file.
   scripts and JSON outputs follow.
 - Figures: `za_dip_rows.py` (exp / sim / difference for chosen datasets: is the dip visible in the experiment alone),
   `ptyrad_r8_contact.py` (depth-summed phase, round 7 against the round-8 variants).
-- PLAN.md: the four core questions, reviewed every round; rounds 9 (BOTT, questions 1-3) and 10 (PtyRAD, question 4,
-  thickness gap) revised.
+- PLAN.md: the four core questions, reviewed every round. Rounds revised: 9 = refine and redo BOTT on the experimental
+  data plus an exploratory PACBED sensitivity study (tilt, thickness, C10, C12, C21, C23); 10 = PtyRAD fine-tuning;
+  11 = simulation evaluation, arbitration (question 4) and the thickness gap.
 - Report: `docs/reports/2026-12-09-bott-round8-report/`.
 
 ## 2026.12.08 round 7 (branch chl-dev-s7-fastsim)
