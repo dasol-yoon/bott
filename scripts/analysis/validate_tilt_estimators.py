@@ -47,7 +47,7 @@ def run_estimators(pat, vac, center, R, mpp):
     out["twofold_z"] = {"tilt": [ty, tx], "z": float(info["z"])}
     pos, info = zone_axis.bf_dip(pat, vac, center, R)
     t = laue.SIGN * pos * mpp
-    out["bf_dip"] = {"tilt": [float(t[0]), float(t[1])], "z": float(info["z"]), "depth": float(info["depth"]),
+    out["bf_dip"] = {"tilt": [float(t[0]), float(t[1])], "z": float(info["z"]), "dip": float(info["dip"]),
                      "edge_px": float(info["edge_px"])}
     pos, info = zone_axis.df_twofold(pat, center, R)
     t = laue.SIGN * np.asarray(pos) * mpp

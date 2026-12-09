@@ -27,7 +27,8 @@ def bf_dip(pattern, vacuum, center, bf_radius_px, sigma_px=3.0, margin_px=3.0, c
     features narrower than that, the Bragg deficit lines and their crossings, which would otherwise make deeper but
     sharper minima than the broad absorption dip. The ratio is then smoothed as a normalised convolution
     (smooth(ratio * m) / smooth(m), m = the disk), so the disk edge does not pull the minimum inward.
-    info: depth = (median - minimum) / median of the smoothed ratio inside the disk; z = depth over the robust spread.
+    info: dip = (median - minimum) / median of the smoothed ratio inside the disk (the dip magnitude, a fraction);
+    z = dip over the robust spread.
     """
     p = np.asarray(pattern, float)
     v = np.asarray(vacuum, float)
@@ -53,7 +54,7 @@ def bf_dip(pattern, vacuum, center, bf_radius_px, sigma_px=3.0, margin_px=3.0, c
         dj = 0.5 * (vals[i, j - 1] - vals[i, j + 1]) / d if d > 0 else 0.0
     pos = np.array([i + di - center[0], j + dj - center[1]])
     r_edge = bf_radius_px - margin_px - 0.5 * sigma_px - np.hypot(*pos)
-    return pos, {"depth": float((med - s[i, j]) / med), "z": float((med - s[i, j]) / mad),
+    return pos, {"dip": float((med - s[i, j]) / med), "z": float((med - s[i, j]) / mad),
                  "edge_px": float(r_edge), "smoothed": s, "mask": inner}
 
 

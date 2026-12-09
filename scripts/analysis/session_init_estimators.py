@@ -46,7 +46,7 @@ def estimates(e, methods):
     if "bf_dip" in methods:
         pos, info = zone_axis.bf_dip(e.pattern, e.vacuum, e.center_px, R)
         t = laue.SIGN * pos * e.mrad_per_px
-        out["bf_dip"] = {"tilt": [float(t[0]), float(t[1])], "z": info["z"], "depth": info["depth"],
+        out["bf_dip"] = {"tilt": [float(t[0]), float(t[1])], "z": info["z"], "dip": info["dip"],
                          "edge_px": info["edge_px"]}
     for m in methods:
         if m.startswith("df_"):
