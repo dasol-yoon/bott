@@ -35,19 +35,18 @@ class ForwardModel:
         if self.max_angle < self.det.corner_radius_mrad():
             raise ValueError(f"simulation.max_angle_mrad = {self.max_angle} does not cover the experimental field of "
                              f"view (corner radius {self.det.corner_radius_mrad():.1f} mrad)")
-        self.sim = Simulator(cfg, self.max_angle, detector_mrad_per_px=exp.mrad_per_px)
+        self.sim = Simulator(cfg, self.max_angle)
         self.mode = pp["intensity"]["mode"]
         self.scale = float(pp["intensity"]["scale"])
         self._cache = OrderedDict()
+        self._sigma_exact = None
         self.cache_size = cache_size
         self.n_sim = 0
         blur = pp["detector_blur"]
         if blur in (None, "none"):
             self.det.sigma = 0.0
         elif blur == "auto":
-            # a detector property, in detector pixels: fitted once, against the full-canvas vacuum (finely sampled),
-            # and used for every engine
-            self.det.sigma, _ = self.fit_blur(exact=True)
+            self.det.sigma, _ = self.fit_blur()
             log.info(f"detector blur (auto, fitted to the vacuum reference): sigma = {self.det.sigma:.3f} px")
         else:
             self.det.sigma = float(blur["sigma_px"])
@@ -55,9 +54,9 @@ class ForwardModel:
     # -- references ---------------------------------------------------------------------------------------------
     def sim_vacuum(self, blurred=True, exact=False):
         """Simulated vacuum on the experimental vacuum's own grid (its disk centre; a separate scan).
-        exact: from the full-canvas engine."""
+        exact: from the full-canvas engine, blurred with its own fitted sigma (see sigma_exact)."""
         vac, samp = self.sim.vacuum(exact=exact)
-        self.det_vac.sigma = self.det.sigma
+        self.det_vac.sigma = self.sigma_exact if (exact and blurred) else self.det.sigma
         out = self.det_vac.resample(vac, samp, 0.0)
         return _np(self.det_vac.blur(out) if blurred else out)
 
@@ -68,8 +67,14 @@ class ForwardModel:
 
     @property
     def sigma_exact(self):
-        """The detector blur of the full-canvas engine: the same detector PSF as every engine (kept for callers)."""
-        return self.det.sigma
+        """Detector blur for the full-canvas engine. With detector_blur auto and a simulator window the two differ:
+        the window's coarser k-grid already softens the disk edge, so its fitted sigma is smaller (1758: 0.61 px at
+        256 px against 0.68 px on the full canvas). Otherwise the same sigma."""
+        if self._sigma_exact is None:
+            auto = self.cfg["postprocess"]["detector_blur"] == "auto"
+            windowed = self.sim.engine == "cupy" and self.sim.window_px() is not None
+            self._sigma_exact = self.fit_blur(exact=True)[0] if (auto and windowed) else self.det.sigma
+        return self._sigma_exact
 
     def target(self, exp=None, exact=False):
         """The experimental pattern (``exp``, default the one this model was built for) in the units of
@@ -107,7 +112,14 @@ class ForwardModel:
         tyc, txc = detector_to_crystal_tilt(tilt_y, tilt_x, theta)
         st = self.sim.stack(tyc, txc, t_stop, exact=True) if exact else self.raw_stack(tyc, txc, t_stop)
         n = int(np.searchsorted(st.thickness_A, t_stop - 1e-6)) + 1
-        P = self.det(st.patterns[:n], st.sampling_mrad, theta)
+        if exact:
+            s0, self.det.sigma = self.det.sigma, self.sigma_exact
+            try:
+                P = self.det(st.patterns[:n], st.sampling_mrad, theta)
+            finally:
+                self.det.sigma = s0
+        else:
+            P = self.det(st.patterns[:n], st.sampling_mrad, theta)
         return self._finish(_np(P)), st.thickness_A[:n]
 
     def pattern(self, thickness, tilt_y, tilt_x, theta=0.0):
