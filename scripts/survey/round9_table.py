@@ -18,6 +18,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from session_followup import collect_passes, merge_rows  # noqa: E402
 
 
+def evals_to_converge(ckpt, tol_mrad=0.25, tol_loss=0.01):
+    """First evaluation (1-based) within tol_mrad and tol_loss (relative) of the run's final best; None if never."""
+    r = torch.load(ckpt, weights_only=False)
+    res, names = r["result"], r["meta"]["names"]
+    b = res.best()
+    X = res.X.detach().cpu().numpy()
+    L = res.pixel_loss.detach().cpu().numpy().reshape(-1)
+    iy, ix = names.index("tilt_y_mrad"), names.index("tilt_x_mrad")
+    near = (np.hypot(X[:, iy] - b["tilt_y_mrad"], X[:, ix] - b["tilt_x_mrad"]) <= tol_mrad) & \
+           (L <= b["pixel_loss"] * (1 + tol_loss))
+    return int(np.argmax(near)) + 1 if near.any() else None
+
+
 def row(ckpt):
     r = torch.load(ckpt, weights_only=False)
     res, meta = r["result"], r["meta"]
@@ -42,6 +55,8 @@ def row(ckpt):
                  "inplane_rotation_deg": float(b.get("inplane_rotation_deg", meta["theta0"])),
                  "thickness_A": float(b["thickness_A"]), "loss": float(b["pixel_loss"])},
     }
+    out["n_eval_to_converge"] = evals_to_converge(ckpt)
+    out["best_index"] = int(b["index"]) + 1
     bn = Path(ckpt).with_name(Path(ckpt).stem + "_best.npz")
     out["finished"] = bn.exists()
     if bn.exists():
@@ -78,12 +93,13 @@ def main():
         if p:
             r["r7"] = {k: p[k] for k in ("tilt_y_mrad", "tilt_x_mrad", "inplane_rotation_deg", "thickness_A", "loss",
                                          "n_eval", "pass", "at_bound")}
+            r["r7"]["n_eval_to_converge"] = evals_to_converge(p["checkpoint"])
             r["r9_vs_r7_tilt_mrad"] = float(np.hypot(r["bott"]["tilt_y_mrad"] - p["tilt_y_mrad"],
                                                      r["bott"]["tilt_x_mrad"] - p["tilt_x_mrad"]))
             r["r9_vs_r7_thickness_A"] = r["bott"].get("thickness_polished_A", r["bott"]["thickness_A"]) - p["thickness_A"]
     Path(a.json).write_text(json.dumps(rows, indent=1, default=float))
     print(f"{'set':6} {'mode':6} {'start':>15} {'bott':>15} {'d':>5} {'t_est':>6} {'t_bott':>6} {'r7 tilt':>15} "
-          f"{'r7 t':>6} {'dr7':>5} {'n':>4} fin")
+          f"{'r7 t':>6} {'dr7':>5} {'n':>4} {'conv':>4} {'r7conv':>6} fin")
     for r in rows:
         s, b = r["tilt_init"]["start"], r["bott"]
         t7 = r.get("r7", {})
@@ -94,6 +110,7 @@ def main():
               f"{b.get('thickness_polished_A', b['thickness_A']):6.0f} "
               f"({t7.get('tilt_y_mrad', np.nan):+6.2f},{t7.get('tilt_x_mrad', np.nan):+6.2f}) "
               f"{t7.get('thickness_A', np.nan):6.0f} {r.get('r9_vs_r7_tilt_mrad', np.nan):5.2f} {r['n_eval']:4d} "
+              f"{r['n_eval_to_converge'] or -1:4d} {t7.get('n_eval_to_converge') or -1:6d} "
               f"{'y' if r['finished'] else 'n'}")
 
 
