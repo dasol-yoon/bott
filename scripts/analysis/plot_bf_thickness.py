@@ -101,38 +101,51 @@ def main():
         a2.annotate(e["name"][1:], (e["thickness_A"], e["I_rel"]), fontsize=6.5, xytext=(3, 2), textcoords="offset points")
     a2.set_title("(c) Datasets at the round-7 BOTT thickness (colour = |tilt|)",
                  fontsize=9, loc="left")
-    # (d) inversion with |tilt| known, curves interpolated in |tilt| (direction A)
+    # (d) inversion with |tilt| known, curves interpolated in |tilt| (direction A); raw, and with the session offset
+    # delta = I_phonon(t_BOTT) - I_exp calibrated leave-one-out (one scalar for the whole session)
+    def curve_at(m):
+        j = int(np.clip(np.searchsorted(mags, m) - 1, 0, len(mags) - 2))
+        w = (m - mags[j]) / (mags[j + 1] - mags[j])
+        return (1 - w) * phm[A[j]] + w * phm[A[j + 1]], j
     rows = []
     for e in exp:
         m = e["tilt_mag_mrad"]
-        j = int(np.clip(np.searchsorted(mags, m) - 1, 0, len(mags) - 2))
-        w = (m - mags[j]) / (mags[j + 1] - mags[j])
-        curve = (1 - w) * phm[A[j]] + w * phm[A[j + 1]]
-        tg = invert(t, curve, e["I_rel"])
-        # sensitivity at the BOTT point: thickness change per mrad of tilt error
+        curve, j = curve_at(m)
         k = int(np.argmin(abs(t - e["thickness_A"])))
         dIdt = np.gradient(curve, t)[k]
         dIdm = (phm[A[j + 1]][k] - phm[A[j]][k]) / (mags[j + 1] - mags[j])
         rows.append({"name": e["name"], "tilt_mag_mrad": m, "t_bott": e["thickness_A"], "I_rel": e["I_rel"],
-                     "t_guess": tg, "dt_per_mrad": float(-dIdm / dIdt) if dIdt else float("nan"),
-                     "dI_per_100A": float(dIdt * 100)})
-        a3.plot(e["thickness_A"], tg if np.isfinite(tg) else 1250, "o" if np.isfinite(tg) else "^", ms=7,
-                color=col(m), mec="black", mew=0.6)
+                     "t_guess": invert(t, curve, e["I_rel"]),
+                     "delta": float(np.interp(e["thickness_A"], t, curve) - e["I_rel"]),
+                     "dt_per_mrad": float(-dIdm / dIdt) if dIdt else float("nan"), "dI_per_100A": float(dIdt * 100)})
+    deltas = np.array([r["delta"] for r in rows])
+    for i, r in enumerate(rows):
+        curve, _ = curve_at(r["tilt_mag_mrad"])
+        r["t_calibrated_loo"] = invert(t, curve - np.delete(deltas, i).mean(), r["I_rel"])
+        for key, mk, fc in (("t_guess", "o", "none"), ("t_calibrated_loo", "o", None)):
+            tg = r[key]
+            a3.plot(r["t_bott"], tg if np.isfinite(tg) else 1250, mk if np.isfinite(tg) else "^", ms=7,
+                    color=col(r["tilt_mag_mrad"]), mfc=fc or col(r["tilt_mag_mrad"]), mec="black", mew=0.6)
+    err = np.array([r["t_calibrated_loo"] - r["t_bott"] for r in rows])
+    calib = {"delta_mean": float(deltas.mean()), "delta_sd": float(deltas.std()),
+             "loo_median_abs_err_A": float(np.nanmedian(abs(err))), "loo_rms_err_A": float(np.sqrt(np.nanmean(err ** 2))),
+             "loo_rel_rms": float(np.sqrt(np.nanmean((err / np.array([r["t_bott"] for r in rows])) ** 2)))}
     lim = [0, 1250]
     a3.plot(lim, lim, color="#888", lw=1)
     a3.set_xlim(lim); a3.set_ylim(lim)
     a3.set_xlabel("round-7 BOTT thickness [Å]"); a3.set_ylabel("thickness from I_BF (phonon curve at |tilt|) [Å]")
-    a3.set_title("(d) Thickness from I_BF vs BOTT (triangles: no solution)", fontsize=9, loc="left")
+    a3.set_title(f"(d) I_BF thickness vs BOTT. Open: raw; filled: offset {deltas.mean():.3f} calibrated (LOO rms {calib['loo_rms_err_A']:.0f} Å)", fontsize=9, loc="left")
     for x in (a0, a1, a2):
         x.set_xlabel("thickness [Å]"); x.set_ylabel(f"I_BF({a.radius:g}) / vacuum")
     fig.tight_layout()
     fig.savefig(a.out, dpi=110)
     out = {"radius_mrad": a.radius, "thickness_A": t.tolist(), "tilts": tilts, "phonon_mean": phm.tolist(),
-           "phonon_std": phs.tolist(), "static": st[0].tolist(), "datasets": rows}
+           "phonon_std": phs.tolist(), "static": st[0].tolist(), "calibration": calib, "datasets": rows}
     json.dump(out, open(a.json, "w"))
     for r in rows:
         print(f"{r['name']} |tilt| {r['tilt_mag_mrad']:5.1f} t_bott {r['t_bott']:6.0f}  I_rel {r['I_rel']:.3f}  "
-              f"t_guess {r['t_guess']:7.0f}  dI/100A {r['dI_per_100A']:+.4f}  dt/dtilt {r['dt_per_mrad']:+7.1f} A/mrad")
+              f"t_guess {r['t_guess']:7.0f}  t_cal {r['t_calibrated_loo']:6.0f}  dI/100A {r['dI_per_100A']:+.4f}  dt/dtilt {r['dt_per_mrad']:+7.1f} A/mrad")
+    print(calib)
 
 
 if __name__ == "__main__":
