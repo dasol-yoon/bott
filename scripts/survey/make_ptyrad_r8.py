@@ -38,7 +38,7 @@ def make_params(base, run, out_dir, niter=100, subscan=64, scan_step=None):
     dz = float(run.get("slice_A", 10.0))
     nl = int(run["nlayer"]) if run.get("nlayer") else n_layers(run["thickness_A"], dz)
     ip["obj_Nlayer"], ip["obj_slice_thickness"] = nl, dz
-    fit = json.loads(Path(run["fit"]).read_text()) if run.get("fit") else None
+    fit = json.loads(Path(run["fit"]).read_text(encoding="utf-8")) if run.get("fit") else None
     c10 = run.get("c10", "fit")
     ab = dict(ip["probe_aberrations"])
     if c10 == "fit":
@@ -78,7 +78,7 @@ def main():
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     paths = []
-    for run in json.loads(Path(a.spec).read_text()):
+    for run in json.loads(Path(a.spec).read_text(encoding="utf-8")):
         p = make_params(base, run, out, a.niter, a.subscan, a.scan_step)
         f = out / f"params_{run['label']}.yaml"
         f.write_text(yaml.safe_dump(p, sort_keys=False, allow_unicode=True), encoding="utf-8")
