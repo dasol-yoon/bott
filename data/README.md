@@ -6,6 +6,7 @@
 |---|---|---|
 | `1758_PACBED.tif` | PACBED of scan 1758 (sample) | mean over all 128×128 probe positions of `1758_300kv_30mrad_300mm_14.5Mx_df10.hdf5` (`/datacube_root/datacube/data`). Verified 2026-12-08: identical orientation to the raw 4D mean (corr 0.99976; no flip or transpose) |
 | `1750_vac_PACBED.tif` | vacuum PACBED of scan 1750 | same, from `1750_300kv_30mrad_300mm_14.5Mx_df10_vacuum.hdf5` (corr 0.99993) |
+| `ibf_curves_si110_300kV_30mrad.npz` | I_BF(r)/I_incident against thickness (0–1200 Å, every exit plane) at tilt magnitudes 0–40 mrad (direction A), r = 20–35 mrad; frozen phonons (20 configurations, σ 0.1 Å, mean) and static | round 8: `scripts/synthetic/bf_thickness_curves.py` (Si [110], θ 94°, dx 0.068 Å), packed by `scripts/synthetic/make_ibf_table.py`; read by `bott/initial_guess.py` |
 | `Si_110.cif` | periodic Si [110] orthorhombic cell (x ∥ [001], y ∥ [1-10], z ∥ [110]; a = 5.431 Å) | generated with ASE by `scripts/calibrate/make_si110_cell.py` (Stage 3) |
 | `legacy/A_*`, `legacy/B_*` | offline-rotated (scipy −8°) and cropped copies (80², 112²) | retired: superseded by the raw files + in-plane rotation θ in the forward model |
 | `legacy/one_layer_Si_110_77A.cif` | old 77 Å supercell | retired: 2.20 Å seam in x (1.367 Å elsewhere), 3 % low density; used only by the Stage 0 golden files |
