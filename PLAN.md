@@ -472,10 +472,12 @@ not tested. The legacy `ndimage.zoom` GT path is removed in Stage 3.
 
 Each item: failing test or a measurement first, then the change; numbers in the round-8 report.
 
-1. **PtyRAD with enough depth for every dataset.** 15 of 29 round-7 reconstructions came out as thick as the object
-   (the FWHM equals Nlayer x dz), so the depth wrapped and their thickness is only a lower bound. Size the object
-   from the BOTT thickness with a larger margin (or grow it until the FWHM is below ~0.9 of the depth) and rerun
-   those 15. PtyRAD is the arbiter of the BOTT fit: a right tilt gives a sharp depth sum and straight columns, and
+1. **PtyRAD with enough depth for every dataset.** `scripts/analysis/session_rerun_check.py` flags 25 of 29
+   round-7 reconstructions: their thickness FWHM is still above half maximum within 2 slices of the object top or
+   bottom (15 of them span the full Nlayer x dz), so the thickness is only a lower bound. Size the object from the
+   BOTT thickness with a larger margin, or grow it until the FWHM ends at least 2 slices inside both surfaces, and
+   rerun those 25. For 1857-1903 the FWHM reaches the entrance (top) surface: check the depth origin and slice
+   padding first. Only 1758, 1804, 1807 and 1808 pass now. PtyRAD is the arbiter of the BOTT fit: a right tilt gives a sharp depth sum and straight columns, and
    the depth profile (MEP) checks the thickness.
 2. **The BOTT / PtyRAD thickness gap.** Where the depth is sufficient, PtyRAD's FWHM is 0.96-1.23x BOTT (median
    1.07). Separate the causes: the FWHM definition and depth resolution, intensity scattered outside the detector,
@@ -496,6 +498,9 @@ Each item: failing test or a measurement first, then the change; numbers in the 
 8. **Region-dependent loss.** Every dataset after 18:55 has loss 1.3-1.7 against 0.5-0.9 before, and thickness alone
    does not explain it (1907 at 419 A: 1.44; 1822 at 396 A: 0.80).
 9. **PtyRAD readouts.** The residual-lean readout gives -2.73 mrad (1910) and +9.55 mrad (1901) where the sections
-   show no such lean, and the 004 angle readout fails on 17 of 29 datasets. Make both robust on thick objects.
-10. **Follow-ups.** 1744 (PtyRAD 240 A against BOTT 108 A), 1857 (BOTT at the 1000 A bound, PtyRAD 740 A), and the
-    A100 running slower than the RTX 5000 Ada (not profiled).
+   show no such lean. Make it robust on thick objects. The 004 angle readout fails on 17 of 29 datasets because
+   it takes the strongest peak in a +-8% ring around d004, and Si (3-31) (1.246 A, 76.7 deg from 004) falls in the
+   same ring and is stronger there (it returns ~94 +- 76.7 deg). Take the larger-d peak or check the 004 / 220 angle.
+10. **Follow-ups.** 1744 (PtyRAD >= 240 A against BOTT 108 A); 1857 (BOTT refit with t_max above 1000 A: it never
+    searched higher, and it ends at 998.5 A; PtyRAD >= 740 A); 1835 (the gate rejected its 2-fold estimate, which
+    matches BOTT to 0.3 mrad: revisit the gate); and the A100 running slower than the RTX 5000 Ada (not profiled).
