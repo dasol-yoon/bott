@@ -62,6 +62,10 @@ DEFAULTS = {
         # cupy only: null = full canvas (exact) | Np (Np x Np) | [Nx, Ny] window | auto = the round-8 rule, wide enough
         # for the probe spread to t_max (bott.initial_guess.window_px; the full canvas when it would not be smaller)
         "window_px": None,
+        # cupy: zero-pad each detected exit wave by this factor before its FFT (the same wave, sampled finer in k), so
+        # the k-step is well below the detector pixel and the detector blur stays a detector property. auto = the
+        # smallest factor reaching 0.4 detector px (bott.fastsim.detect_pad_factor); 1 = off
+        "window_detect_pad": "auto",
     },
     "postprocess": {
         "resample": {"oversample": 8},
@@ -236,6 +240,9 @@ def validate(cfg: dict) -> dict:
     if sm["window_px"] is not None and (sm["engine"] != "cupy" or
                                         (sm["window_px"] != "auto" and min(np.atleast_1d(sm["window_px"])) < 16)):
         raise ConfigError("simulation.window_px needs simulation.engine: cupy and at least 16 px (or auto)")
+    dp = sm.get("window_detect_pad", "auto")
+    if not (dp == "auto" or (isinstance(dp, (int, np.integer)) and not isinstance(dp, bool) and dp >= 1)):
+        raise ConfigError(f"simulation.window_detect_pad must be auto or an integer >= 1, got {dp!r}")
     if cfg["bo"]["params"]["thickness_A"][1] > cfg["simulation"]["thickness"]["max_A"]:
         raise ConfigError("bo.params.thickness_A upper bound exceeds simulation.thickness.max_A")
     blur = cfg["postprocess"]["detector_blur"]

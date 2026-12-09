@@ -72,7 +72,9 @@ def rotate_atoms_in_box(cell, reps, theta_deg):
 
 
 class Simulator:
-    def __init__(self, cfg, max_angle_mrad, rotate_atoms_deg=0.0):
+    def __init__(self, cfg, max_angle_mrad, rotate_atoms_deg=0.0, detector_mrad_per_px=None):
+        """detector_mrad_per_px: the detector pixel the patterns will be resampled to; with
+        simulation.window_detect_pad auto it sets the detection k-step (none given: no padding)."""
         import abtem
         self.cfg = cfg
         sp, sm = cfg["specimen"], cfg["simulation"]
@@ -94,6 +96,7 @@ class Simulator:
         self.reps = (int(np.ceil(sp["extent_A"][0] / a - 1e-9)), int(np.ceil(sp["extent_A"][1] / b - 1e-9)), nz)
         self.rotate_atoms_deg = float(rotate_atoms_deg)
         self.max_angle = float(max_angle_mrad)
+        self.detector_mrad_per_px = detector_mrad_per_px
         eff = (max(self.cell_lengths[i] / self.px_per_cell(i) for i in range(2))
                if sm.get("grid", "commensurate") == "commensurate" else sm["lateral_sampling_A"])
         cut = antialias_cutoff_mrad(sm["energy_eV"], eff)

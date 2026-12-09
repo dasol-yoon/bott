@@ -73,6 +73,22 @@ def crop_indices(gpts, crop_gpts):
     return out
 
 
+DETECT_FRAC = 0.4        # detection k-step at most this many detector pixels (1758: fitted blur within 2 % of the
+                         # full canvas at 0.38, 10 % low at 0.76, 33 % low at 1.5; round 9)
+
+
+def detect_pad_factor(dk_mrad, detector_mrad_per_px, frac=DETECT_FRAC):
+    """Smallest zero-padding factor p with max(dk) / p <= frac * detector pixel (1 when the detector is unknown).
+
+    The simulated pattern is resampled onto the detector grid and then blurred by the detector PSF (in detector
+    pixels). The bilinear resampling is only an area integral when the simulation grid is finer than the detector
+    pixel; on a coarser grid it is an extra blur, which a fitted PSF would absorb."""
+    if detector_mrad_per_px is None:
+        return 1
+    dk = float(np.max(np.atleast_1d(dk_mrad)))
+    return max(1, int(np.ceil(dk / (frac * float(detector_mrad_per_px)) - 1e-9)))
+
+
 class FastEngine:
     """Position-averaged CBED stack of a :class:`bott.simulation.Simulator`, without abTEM's Dask multislice.
 
@@ -115,11 +131,17 @@ class FastEngine:
         from abtem.antialias import antialias_aperture
         self.antialias_canvas = xp.asarray(antialias_aperture(self.canvas, self.sampling, np), dtype=xp.float32)
         self.antialias = xp.asarray(antialias_aperture(self.gpts, self.sampling, np), dtype=xp.float32)
-        # detector: abTEM's diffraction_patterns(max_angle) crop (parity 'odd') on this engine's k-grid
+        # detection: zero-pad the exit wave by pad (simulation.window_detect_pad) before the FFT, so the k-step is
+        # 1/pad of this engine's (the same wave, sampled finer); then abTEM's diffraction_patterns(max_angle) crop
+        # (parity 'odd') on that k-grid
         from abtem.waves import Waves
-        ref = Waves(np.zeros(self.gpts, np.complex64), energy=self.energy, sampling=self.sampling)
+        dk = Waves(np.zeros(self.gpts, np.complex64), energy=self.energy, sampling=self.sampling).angular_sampling
+        spec = sim.sm.get("window_detect_pad", "auto")
+        self.pad = detect_pad_factor(dk, getattr(sim, "detector_mrad_per_px", None)) if spec == "auto" else int(spec)
+        self.det_gpts = tuple(self.pad * g for g in self.gpts)
+        ref = Waves(np.zeros(self.det_gpts, np.complex64), energy=self.energy, sampling=self.sampling)
         crop = ref._gpts_within_angle(sim.max_angle, parity="odd")
-        cx, cy = crop_indices(self.gpts, crop)
+        cx, cy = crop_indices(self.det_gpts, crop)
         self.crop_ix, self.crop_iy = xp.asarray(cx), xp.asarray(cy)
         self.angular_sampling = tuple(float(a) for a in ref.angular_sampling)     # (x, y) mrad
         from abtem.core.grid import spatial_frequencies
@@ -191,6 +213,23 @@ class FastEngine:
         sub = psi_k[..., self.crop_ix[:, None], self.crop_iy[None, :]]
         return ((sub.real ** 2 + sub.imag ** 2) * w[None, :, None, None]).sum((0, 1))
 
+    def _detect_real(self, psi, w):
+        """Detected intensity of real-space waves (B, M, nx, ny), zero-padded to det_gpts before the FFT (pad > 1),
+        in chunks so the padded array stays within the batch's memory."""
+        xp = self.xp
+        if self.pad == 1:
+            return self._detect(xp.fft.fft2(psi), w)
+        nx, ny = self.gpts
+        rows = max(1, psi.shape[0] // self.pad ** 2)
+        out = None
+        for a in range(0, psi.shape[0], rows):
+            c = psi[a:a + rows]
+            buf = xp.zeros(c.shape[:2] + self.det_gpts, xp.complex64)
+            buf[..., :nx, :ny] = c
+            d = self._detect(xp.fft.fft2(buf), w)
+            out = d if out is None else out + d
+        return out
+
     def _initial(self, pk, pos):
         xp = self.xp
         p = (pos / np.asarray(self.sampling)).astype(np.float32)
@@ -223,7 +262,7 @@ class FastEngine:
         slot = np.cumsum(is_exit)                                         # accumulator row after slice s
         for a in range(0, len(pos), self.batch):
             psi, origin = self._initial(pk, pos[a:a + self.batch])
-            acc[0] += self._detect(xp.fft.fft2(psi), w)
+            acc[0] += self._detect_real(psi, w)
             shift = np.zeros(2, np.int64)
             for s in range(n):
                 if origin is None:
@@ -235,10 +274,10 @@ class FastEngine:
                         shift = walk[s].copy()
                     t = T[s].reshape(-1)[self._window_index(origin + shift)]
                 psi_k = xp.fft.fft2(psi * t) * prop
-                if is_exit[s]:
-                    acc[slot[s]] += self._detect(psi_k, w)
-                if s < n - 1:
+                if s < n - 1 or (is_exit[s] and self.pad > 1):
                     psi = xp.fft.ifft2(psi_k)
+                if is_exit[s]:
+                    acc[slot[s]] += self._detect(psi_k, w) if self.pad == 1 else self._detect_real(psi, w)
         return acc / len(pos)
 
     def stack(self, tilt_y, tilt_x, n_slices):
@@ -272,4 +311,4 @@ class FastEngine:
         xp = self.xp
         pk, w, _, _, _ = self.probe(0.0, 0.0)
         psi, _ = self._initial(pk, np.zeros((1, 2)) + np.asarray(self.gpts) * np.asarray(self.sampling) / 2)
-        return abtem_to_yx(self._detect(xp.fft.fft2(psi), w)), self.angular_sampling[::-1]
+        return abtem_to_yx(self._detect_real(psi, w)), self.angular_sampling[::-1]
