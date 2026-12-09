@@ -42,6 +42,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 .y{color:var(--ok);font-weight:600}
 .n{color:var(--brick);font-weight:600}
 .e{color:var(--warn);font-weight:600}
+.m{color:var(--mute)}
+td.note{min-width:22ch}
 figure{margin:18px 0 24px}
 figure img{width:100%;height:auto;display:block;background:#fff;border-radius:4px}
 figcaption{font-size:14px;color:var(--mute);margin-top:6px;max-width:90ch}
@@ -87,6 +89,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <div class="kpi"><div class="k">Tilt initialisation, 29 test datasets</div><div class="v">17 of 29 seeded</div><div class="s">2-fold symmetry centre of the uncropped PACBED. Against the final BO tilt: median |Δtilt_y| 0.5 mrad (max 3.4), |Δtilt_x| 0.1 mrad (max 0.8). The rest fall back to the full range</div></div>
 <div class="kpi"><div class="k">Session survey, Si 2026-09-09</div><div class="v">29 of 29 datasets fitted</div><div class="s">Three BO passes merged (lowest loss per dataset). 28 end inside the bounds; 1857 stays at the 1000 Å bound</div></div>
 <div class="kpi"><div class="k">PtyRAD at the BOTT tilt</div><div class="v">residual lean ≤ 0.4 mrad</div><div class="s">on 27 of 29 reconstructions (the lean readout fails on 1901 and 1910). Where the object is deep enough (12 datasets): PtyRAD thickness 0.96–1.23× BOTT, median 1.07</div></div>
+<div class="kpi"><div class="k">Re-run check, 29 test datasets</div><div class="v">4 OK · 25 PtyRAD · 1 BOTT</div><div class="s">PtyRAD re-run where the thickness FWHM reaches the object top or bottom, or |lean| &gt; 1 mrad. BOTT refit for 1857 (at the 1000 Å bound). OK: 1758, 1804, 1807, 1808</div></div>
 </div>
 </section>
 
@@ -122,8 +125,8 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <li>Three passes ran on altas through the work pool, at most 15 GPU jobs at once:
 <ul class="t">
 <li><b>base</b>: all datasets, t ≤ 600 Å, tilt window ±6 mrad around the seed or ±17 mrad without one;</li>
-<li><b>wide tilt</b>: 1816–1822 with tilt_y in [−40, 0], and 1744 and 1848 with tilt_y in [0, 40], for the datasets that stopped at ±17;</li>
-<li><b>t ≤ 1000 Å</b>: 1857, 1858, 1859, 1901, 1903 and 1905, which stopped near 600 Å.</li>
+<li><b>wide</b> (wide tilt): 1816–1822 with tilt_y in [−40, 0], and 1744 and 1848 with tilt_y in [0, 40], for the datasets that stopped at ±17;</li>
+<li><b>thick</b> (t ≤ 1000 Å): 1857, 1858, 1859, 1901, 1903 and 1905, which stopped near 600 Å.</li>
 </ul></li>
 <li>For each dataset the finished pass with the lowest loss is kept.</li>
 </ul>
@@ -175,48 +178,96 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <ul class="t">
 <li><b>15 of 29 reconstructions hit the object depth.</b> Their FWHM equals the depth (1810–1819, 1835, 1837, 1846–1848, 1907–1910), so the depth wrapped and the PtyRAD thickness is only a lower bound. Many datasets were taken in thicker regions than the 30-slice (300 Å) object of the first batch allowed. Round 8 reconstructs every dataset with enough slices.</li>
 <li><b>Where the depth is sufficient</b> (1758–1808, 1820, 1822, 1858–1905): PtyRAD is 0.96–1.23× BOTT (median 1.07, 12 datasets). This gap is a round-8 item.</li>
-<li><b>1857</b>: PtyRAD gives 740 Å in a 1000 Å object, while BOTT sits at its 1000 Å bound. The specimen is probably well below 1000 Å, and BOTT's static model pushes it to the bound.</li>
+<li><b>1857</b>: PtyRAD gives 740 Å in a 1000 Å object, while BOTT sits at its 1000 Å bound.
+<ul>
+<li>BOTT never searched above 1000 Å for 1857: the base pass ran to 600 Å and the thick pass to 1000 Å, and it ended at 998.5 Å.</li>
+<li>The fit reported no parameter at a bound, because the last exit plane of a profile-mode fit lies just below t<sub>max</sub>. The re-run check below counts a thickness within one exit plane (10 Å) of t<sub>max</sub> as at the bound.</li>
+<li>PtyRAD's 740 Å reaches the top of its object, so it is not a clean measurement either. Whether the specimen is near 1000 Å, or BOTT's static model pushes it to the bound, stays open until both are re-run deeper.</li>
+</ul></li>
 </ul>
 <h3>In-plane rotation</h3>
 <ul class="t">
 <li>The 004 readout gives 93.0–93.4° on 12 datasets, 0.4–1.0° below BOTT.</li>
 <li>The offset is probably the small (0.5–1°) scan rotation between the scan pattern and the diffraction pattern. It is a constant for one single-crystal specimen, and the in-plane angle is indeed about 94–95°.</li>
 <li>Because θ is constant, a readout far from it is a failed readout, not a specimen change. That is the case on 17 datasets (16°, 81° or 170°).</li>
+<li><b>The failures come from the readout, not from PtyRAD.</b>
+<ul>
+<li>PtyRAD is never given θ. It gets only the BOTT tilt, as a fixed global tilt. θ is measured afterwards from the reconstructed object in the scan frame.</li>
+<li>The readout takes the FFT of the depth-summed phase and picks the strongest peak in a ring 0.92–1.08/d<sub>004</sub> (d<sub>004</sub> = 1.358 Å; the ±8% allows for the scan-step scale).</li>
+<li>The Si (3 −3 1) reflection (1.246 Å) also falls in that ring. On the failed datasets it is stronger than 004: the measured spacing is 1.28 Å there, against ≈1.40 Å where the readout works. Checked on 1758, 1837 and 1858 (working) and on 1744, 1816, 1835, 1846, 1859 and 1910 (failed).</li>
+<li>(3 −3 1) lies 76.7° from 004, so the readout returns ≈94° ± 76.7°: 16–17° or 170°.</li>
+<li>The reconstructions themselves are fine on these datasets: the depth sums in the re-run check below show clean Si [110] dumbbells.</li>
+<li>Fix for round 8: take the peak at the larger d in the ring, or require the 004 / 220 angle relation.</li>
+</ul></li>
+</ul>
+<h3>Which datasets need a re-run</h3>
+<p>Criteria (<code>scripts/analysis/session_rerun_check.py</code>):</p>
+<ul class="t">
+<li><b>PtyRAD re-run</b> when the thickness FWHM is not well contained, or the columns are not straight to within 1 mrad.
+<ul>
+<li>Not contained: the per-slice phase contrast is still at least half its maximum within 2 slices (20 Å) of the top or the bottom of the object.</li>
+<li>Not straight: |lean| &gt; 1 mrad in either direction.</li>
+</ul></li>
+<li><b>BOTT refit</b> when a fitted parameter is at its search bound (a thickness within one exit plane of t<sub>max</sub> included), or when a contained PtyRAD thickness differs from BOTT by more than 25%.</li>
+</ul>
+<figure><img src="figures/rerun_check.png" alt="Grid of 29 PtyRAD depth-summed phase images, 30 Angstrom field, each framed green, amber or red by the re-run decision and labelled with the BOTT thickness, PtyRAD FWHM and object depth, and the reasons."><figcaption>Depth-summed PtyRAD phase at the BOTT tilt, 30 Å field, for the 29 test datasets. Frame: green OK, amber PtyRAD re-run, red BOTT refit. Title: BOTT thickness, then PtyRAD FWHM and object depth. Tag: the reasons.</figcaption></figure>
+<p>Result:</p>
+<ul class="t">
+<li><b>OK: 4 datasets</b>, 1758, 1804, 1807 and 1808 (207–223 Å). Contained FWHM, straight columns, PtyRAD 1.03–1.16× BOTT.</li>
+<li><b>PtyRAD re-run: 25 datasets.</b> In every one the FWHM reaches the object top or bottom. 1901 (+9.5 mrad) and 1910 (−2.7 mrad) also fail the lean test, although their sections show no lean (see Tilt above).
+<ul>
+<li>This is stricter than the "FWHM equals the depth" count above (15). Ten more datasets have an FWHM that ends within 20 Å of a surface: 1744, 1806, 1820, 1822, 1835, 1858, 1859, 1901, 1903 and 1905.</li>
+<li>For 1857–1903 the profile reaches the top (entrance) surface, not the bottom, so a deeper object alone may not help. Check the PtyRAD depth origin and slice padding before re-running them.</li>
+</ul></li>
+<li><b>BOTT refit: 1 dataset</b>, 1857 (thickness at the 1000 Å bound).</li>
+<li>No contained PtyRAD thickness differs from BOTT by more than 25%, so no other dataset is flagged for a BOTT refit yet. That can change once the 25 PtyRAD re-runs give contained thicknesses; 1744 (PtyRAD ≥ 240 Å against BOTT 108 Å) is the first candidate.</li>
 </ul>
 <h3>All datasets</h3>
-<p>Thickness in red: at a search bound. Tilt in amber: beyond 17.5 mrad. Loss in amber above 1.0, red above 1.6. PtyRAD FWHM marked ≥ where it equals the object depth (a lower bound). 004 angle in red where the readout failed.</p>
+<p>How to read the table:</p>
+<ul class="t">
+<li><b>Tilt init</b>: what the BO search started from.
+<ul>
+<li><i>2-fold seed</i>: the symmetry-centre estimate passed the gate; the search box is the estimate ± 6 mrad.</li>
+<li><i>2-fold rejected</i>: the estimate (in grey) failed the gate, and the search fell back to ±17 mrad.</li>
+<li><i>hand-set</i>: the wide-tilt pass, with no initialisation and the bounds shown.</li>
+</ul></li>
+<li><b>BOTT tilt</b> (tilt_y, tilt_x) in amber beyond 17.5 mrad. <b>BOTT t</b> in red at a search bound.</li>
+<li><b>PtyRAD FWHM / depth</b>: ≥ where the FWHM is not contained (a lower bound). <b>PtyRAD / BOTT</b>: PtyRAD FWHM over BOTT t, in grey where the FWHM is not contained.</li>
+<li><b>θ004</b> in red where the readout failed. <b>loss</b> in amber above 1.0, red above 1.6.</li>
+<li><b>re-run</b>: P = PtyRAD re-run, B = BOTT refit (reasons in the figure above).</li>
+</ul>
 <div class="scroll"><table>
-<thead><tr><th>Dataset</th><th class="num">time</th><th class="num">t (Å)</th><th class="num">tilt_y (mrad)</th><th class="num">tilt_x (mrad)</th><th class="num">θ (°)</th><th class="num">loss</th><th>pass</th><th class="num">PtyRAD FWHM / depth (Å) · lean (mrad) · θ004</th><th>note</th></tr></thead>
+<thead><tr><th>Dataset</th><th>pass</th><th>tilt init (y, x) mrad</th><th class="num">BOTT tilt (y, x) mrad</th><th class="num">BOTT θ (°)</th><th class="num">loss</th><th class="num">BOTT t (Å)</th><th class="num">PtyRAD FWHM / depth (Å)</th><th class="num">PtyRAD / BOTT</th><th class="num">PtyRAD lean (y, x) mrad</th><th class="num">θ004</th><th>re-run</th><th>note</th></tr></thead>
 <tbody>
-<tr><td>1744</td><td class="num">17:44</td><td class="num">108</td><td class="num">+16.73</td><td class="num">+4.59</td><td class="num">95.00</td><td class="num">0.51</td><td>wide tilt</td><td class="num">240 / 300 · (-0.04, -0.02) · <span class="n">16°</span></td><td>θ 95.0°; PtyRAD columns curve, 240 vs 108 Å</td></tr>
-<tr><td>1758</td><td class="num">17:58</td><td class="num">223</td><td class="num">+2.11</td><td class="num">+4.80</td><td class="num">94.14</td><td class="num">0.60</td><td>base</td><td class="num">230 / 300 · (-0.30, -0.12) · 93.38°</td><td></td></tr>
-<tr><td>1804</td><td class="num">18:04</td><td class="num">207</td><td class="num">-5.95</td><td class="num">+3.53</td><td class="num">93.84</td><td class="num">0.87</td><td>base</td><td class="num">240 / 300 · (+0.23, +0.00) · 93.32°</td><td></td></tr>
-<tr><td>1806</td><td class="num">18:06</td><td class="num">211</td><td class="num">-5.85</td><td class="num">+2.95</td><td class="num">93.79</td><td class="num">0.76</td><td>base</td><td class="num">260 / 300 · (+0.15, -0.03) · 93.38°</td><td></td></tr>
-<tr><td>1807</td><td class="num">18:07</td><td class="num">215</td><td class="num">-6.01</td><td class="num">+3.36</td><td class="num">93.90</td><td class="num">0.84</td><td>base</td><td class="num">250 / 300 · (+0.15, -0.03) · 93.34°</td><td></td></tr>
-<tr><td>1808</td><td class="num">18:08</td><td class="num">211</td><td class="num">-6.08</td><td class="num">+3.63</td><td class="num">93.92</td><td class="num">0.89</td><td>base</td><td class="num">240 / 300 · (+0.19, -0.03) · 93.29°</td><td></td></tr>
-<tr><td>1810</td><td class="num">18:10</td><td class="num">238</td><td class="num">-8.98</td><td class="num">+2.28</td><td class="num">93.97</td><td class="num">0.76</td><td>base</td><td class="num">≥290 / 300 · (+0.00, +0.00) · 93.21°</td><td></td></tr>
-<tr><td>1811</td><td class="num">18:11</td><td class="num">242</td><td class="num">-10.60</td><td class="num">+1.89</td><td class="num">94.02</td><td class="num">0.74</td><td>base</td><td class="num">≥290 / 300 · (-0.04, +0.03) · 93.25°</td><td></td></tr>
-<tr><td>1814</td><td class="num">18:14</td><td class="num">242</td><td class="num">-14.91</td><td class="num">+1.31</td><td class="num">93.92</td><td class="num">0.82</td><td>base</td><td class="num">≥300 / 300 · (-0.02, +0.00) · 93.32°</td><td></td></tr>
-<tr><td>1816</td><td class="num">18:16</td><td class="num">253</td><td class="num"><span class="e">-25.3</span></td><td class="num">+0.53</td><td class="num">93.87</td><td class="num">0.79</td><td>wide tilt</td><td class="num">≥310 / 310 · (-0.07, +0.00) · <span class="n">170°</span></td><td>first PtyRAD run at −17 mrad leaned; straight at −25.3</td></tr>
-<tr><td>1817</td><td class="num">18:17</td><td class="num">227</td><td class="num"><span class="e">-29.3</span></td><td class="num">-0.53</td><td class="num">94.27</td><td class="num">0.71</td><td>wide tilt</td><td class="num">≥300 / 300 · (+0.00, +0.00) · <span class="n">169°</span></td><td></td></tr>
-<tr><td>1818</td><td class="num">18:18</td><td class="num">334</td><td class="num"><span class="e">-33.6</span></td><td class="num">-1.47</td><td class="num">94.21</td><td class="num">0.69</td><td>wide tilt</td><td class="num">≥410 / 410 · (+0.00, -0.02) · <span class="n">170°</span></td><td></td></tr>
-<tr><td>1819</td><td class="num">18:19</td><td class="num">376</td><td class="num"><span class="e">-28.9</span></td><td class="num">-1.20</td><td class="num">94.00</td><td class="num">0.75</td><td>wide tilt</td><td class="num">≥460 / 460 · (-0.27, -0.09) · <span class="n">172°</span></td><td></td></tr>
-<tr><td>1820</td><td class="num">18:20</td><td class="num">388</td><td class="num"><span class="e">-26.1</span></td><td class="num">-0.85</td><td class="num">94.07</td><td class="num">0.74</td><td>wide tilt</td><td class="num">420 / 470 · (-0.04, +0.02) · <span class="n">170°</span></td><td></td></tr>
-<tr><td>1822</td><td class="num">18:22</td><td class="num">396</td><td class="num"><span class="e">-20.7</span></td><td class="num">-0.05</td><td class="num">94.05</td><td class="num">0.80</td><td>wide tilt</td><td class="num">420 / 480 · (-0.03, +0.00) · <span class="n">170°</span></td><td></td></tr>
-<tr><td>1835</td><td class="num">18:35</td><td class="num">357</td><td class="num">-12.39</td><td class="num">+1.72</td><td class="num">94.02</td><td class="num">0.68</td><td>base</td><td class="num">≥410 / 430 · (-0.03, +0.00) · <span class="n">170°</span></td><td></td></tr>
-<tr><td>1837</td><td class="num">18:37</td><td class="num">349</td><td class="num">-6.23</td><td class="num">+2.79</td><td class="num">94.00</td><td class="num">0.76</td><td>base</td><td class="num">≥420 / 420 · (-0.15, +0.05) · 93.30°</td><td></td></tr>
-<tr><td>1846</td><td class="num">18:46</td><td class="num">288</td><td class="num">+14.76</td><td class="num">+6.27</td><td class="num">94.15</td><td class="num">0.69</td><td>base</td><td class="num">≥350 / 350 · (-0.02, -0.06) · <span class="n">16°</span></td><td></td></tr>
-<tr><td>1847</td><td class="num">18:47</td><td class="num">265</td><td class="num">+15.39</td><td class="num">+6.07</td><td class="num">94.16</td><td class="num">0.77</td><td>base</td><td class="num">≥320 / 320 · (-0.01, -0.12) · <span class="n">16°</span></td><td></td></tr>
-<tr><td>1848</td><td class="num">18:48</td><td class="num">234</td><td class="num">+17.10</td><td class="num">+6.01</td><td class="num">94.18</td><td class="num">0.71</td><td>wide tilt</td><td class="num">≥300 / 300 · (+0.00, -0.11) · <span class="n">16°</span></td><td></td></tr>
-<tr><td>1857</td><td class="num">18:57</td><td class="num">998</td><td class="num">+1.50</td><td class="num">+2.06</td><td class="num">94.34</td><td class="num n">2.20</td><td>t ≤ 1000 Å</td><td class="num">740 / 1000 · (-0.40, -0.12) · <span class="n">170°</span></td><td>BOTT at the 1000 Å bound; PtyRAD 740 Å</td></tr>
-<tr><td>1858</td><td class="num">18:58</td><td class="num">737</td><td class="num">+4.66</td><td class="num">+2.28</td><td class="num">94.17</td><td class="num n">1.72</td><td>t ≤ 1000 Å</td><td class="num">770 / 890 · (-0.01, +0.00) · 93.40°</td><td></td></tr>
-<tr><td>1859</td><td class="num">18:59</td><td class="num">649</td><td class="num">+8.81</td><td class="num">+2.84</td><td class="num">94.13</td><td class="num e">1.54</td><td>t ≤ 1000 Å</td><td class="num">630 / 780 · (-0.03, -0.06) · <span class="n">17°</span></td><td></td></tr>
-<tr><td>1901</td><td class="num">19:01</td><td class="num">626</td><td class="num">+10.42</td><td class="num">+3.09</td><td class="num">94.10</td><td class="num e">1.48</td><td>t ≤ 1000 Å</td><td class="num">600 / 760 · (+9.55, -0.02) · <span class="n">16°</span></td><td>PtyRAD lean readout unreliable (thick)</td></tr>
-<tr><td>1903</td><td class="num">19:03</td><td class="num">618</td><td class="num">+10.54</td><td class="num">+3.22</td><td class="num">94.11</td><td class="num e">1.52</td><td>t ≤ 1000 Å</td><td class="num">670 / 750 · (-0.02, +0.03) · <span class="n">170°</span></td><td></td></tr>
-<tr><td>1905</td><td class="num">19:05</td><td class="num">572</td><td class="num">+4.52</td><td class="num">+3.21</td><td class="num">94.15</td><td class="num e">1.36</td><td>t ≤ 1000 Å</td><td class="num">610 / 690 · (-0.34, +0.01) · <span class="n">16°</span></td><td></td></tr>
-<tr><td>1907</td><td class="num">19:07</td><td class="num">419</td><td class="num">-3.73</td><td class="num">+2.73</td><td class="num">94.02</td><td class="num e">1.44</td><td>base</td><td class="num">≥510 / 510 · (-0.09, -0.02) · 93.18°</td><td></td></tr>
-<tr><td>1908</td><td class="num">19:08</td><td class="num">403</td><td class="num">-6.09</td><td class="num">+2.34</td><td class="num">93.98</td><td class="num e">1.44</td><td>base</td><td class="num">≥490 / 490 · (-0.05, +0.01) · 93.01°</td><td></td></tr>
-<tr><td>1910</td><td class="num">19:10</td><td class="num">503</td><td class="num">-10.49</td><td class="num">+0.96</td><td class="num">94.01</td><td class="num e">1.29</td><td>base</td><td class="num">≥610 / 610 · (-2.73, +0.01) · <span class="n">17°</span></td><td>PtyRAD lean readout unreliable (thick)</td></tr>
+<tr><td>1744</td><td>wide</td><td style="white-space:nowrap">hand−set<br>y [+0, +40], x ±15</td><td class="num">(+16.73, +4.59)</td><td class="num">95.00</td><td class="num">0.51</td><td class="num">108</td><td class="num">≥240 / 300</td><td class="num"><span class="m">≥2.23</span></td><td class="num">(−0.04, −0.02)</td><td class="num"><span class="n">16°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note">PtyRAD ≥ 240 Å against BOTT 108 Å</td></tr>
+<tr><td>1758</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(+0.95, +4.14)</td><td class="num">(+2.11, +4.80)</td><td class="num">94.14</td><td class="num">0.60</td><td class="num">223</td><td class="num">230 / 300</td><td class="num">1.03</td><td class="num">(−0.30, −0.12)</td><td class="num">93.38°</td><td style="white-space:nowrap"><span class="y">OK</span></td><td class="note"></td></tr>
+<tr><td>1804</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(−2.60, +3.49)</td><td class="num">(−5.95, +3.53)</td><td class="num">93.84</td><td class="num">0.87</td><td class="num">207</td><td class="num">240 / 300</td><td class="num">1.16</td><td class="num">(+0.23, +0.00)</td><td class="num">93.32°</td><td style="white-space:nowrap"><span class="y">OK</span></td><td class="note"></td></tr>
+<tr><td>1806</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(−3.35, +3.02)</td><td class="num">(−5.85, +2.95)</td><td class="num">93.79</td><td class="num">0.76</td><td class="num">211</td><td class="num">≥260 / 300</td><td class="num"><span class="m">≥1.23</span></td><td class="num">(+0.15, −0.03)</td><td class="num">93.38°</td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1807</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(−3.55, +3.22)</td><td class="num">(−6.01, +3.36)</td><td class="num">93.90</td><td class="num">0.84</td><td class="num">215</td><td class="num">250 / 300</td><td class="num">1.16</td><td class="num">(+0.15, −0.03)</td><td class="num">93.34°</td><td style="white-space:nowrap"><span class="y">OK</span></td><td class="note"></td></tr>
+<tr><td>1808</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(−3.38, +3.24)</td><td class="num">(−6.08, +3.63)</td><td class="num">93.92</td><td class="num">0.89</td><td class="num">211</td><td class="num">240 / 300</td><td class="num">1.14</td><td class="num">(+0.19, −0.03)</td><td class="num">93.29°</td><td style="white-space:nowrap"><span class="y">OK</span></td><td class="note"></td></tr>
+<tr><td>1810</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(−7.88, +2.14)</td><td class="num">(−8.98, +2.28)</td><td class="num">93.97</td><td class="num">0.76</td><td class="num">238</td><td class="num">≥290 / 300</td><td class="num"><span class="m">≥1.22</span></td><td class="num">(+0.00, +0.00)</td><td class="num">93.21°</td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1811</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(−10.11, +1.93)</td><td class="num">(−10.60, +1.89)</td><td class="num">94.02</td><td class="num">0.74</td><td class="num">242</td><td class="num">≥290 / 300</td><td class="num"><span class="m">≥1.20</span></td><td class="num">(−0.04, +0.03)</td><td class="num">93.25°</td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1814</td><td>base</td><td style="white-space:nowrap">fallback ±17<br><span class="m">2−fold (−13.3, +30.9) rejected</span></td><td class="num">(−14.91, +1.31)</td><td class="num">93.92</td><td class="num">0.82</td><td class="num">242</td><td class="num">≥300 / 300</td><td class="num"><span class="m">≥1.24</span></td><td class="num">(−0.02, +0.00)</td><td class="num">93.32°</td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1816</td><td>wide</td><td style="white-space:nowrap">hand−set<br>y [−40, +0], x ±15</td><td class="num"><span class="e">(−25.29, +0.53)</span></td><td class="num">93.87</td><td class="num">0.79</td><td class="num">253</td><td class="num">≥310 / 310</td><td class="num"><span class="m">≥1.22</span></td><td class="num">(−0.07, +0.00)</td><td class="num"><span class="n">170°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note">first PtyRAD run at −17 mrad leaned; straight at −25.3</td></tr>
+<tr><td>1817</td><td>wide</td><td style="white-space:nowrap">hand−set<br>y [−40, +0], x ±15</td><td class="num"><span class="e">(−29.30, −0.53)</span></td><td class="num">94.27</td><td class="num">0.71</td><td class="num">227</td><td class="num">≥300 / 300</td><td class="num"><span class="m">≥1.32</span></td><td class="num">(+0.00, +0.00)</td><td class="num"><span class="n">169°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1818</td><td>wide</td><td style="white-space:nowrap">hand−set<br>y [−40, +0], x ±15</td><td class="num"><span class="e">(−33.60, −1.47)</span></td><td class="num">94.21</td><td class="num">0.69</td><td class="num">334</td><td class="num">≥410 / 410</td><td class="num"><span class="m">≥1.23</span></td><td class="num">(+0.00, −0.02)</td><td class="num"><span class="n">170°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1819</td><td>wide</td><td style="white-space:nowrap">hand−set<br>y [−40, +0], x ±15</td><td class="num"><span class="e">(−28.94, −1.20)</span></td><td class="num">94.00</td><td class="num">0.75</td><td class="num">376</td><td class="num">≥460 / 460</td><td class="num"><span class="m">≥1.22</span></td><td class="num">(−0.27, −0.09)</td><td class="num"><span class="n">172°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1820</td><td>wide</td><td style="white-space:nowrap">hand−set<br>y [−40, +0], x ±15</td><td class="num"><span class="e">(−26.13, −0.85)</span></td><td class="num">94.07</td><td class="num">0.74</td><td class="num">388</td><td class="num">≥420 / 470</td><td class="num"><span class="m">≥1.08</span></td><td class="num">(−0.04, +0.02)</td><td class="num"><span class="n">170°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1822</td><td>wide</td><td style="white-space:nowrap">hand−set<br>y [−40, +0], x ±15</td><td class="num"><span class="e">(−20.65, −0.05)</span></td><td class="num">94.05</td><td class="num">0.80</td><td class="num">396</td><td class="num">≥420 / 480</td><td class="num"><span class="m">≥1.06</span></td><td class="num">(−0.03, +0.00)</td><td class="num"><span class="n">170°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1835</td><td>base</td><td style="white-space:nowrap">fallback ±17<br><span class="m">2−fold (−12.6, +1.8) rejected</span></td><td class="num">(−12.39, +1.72)</td><td class="num">94.02</td><td class="num">0.68</td><td class="num">357</td><td class="num">≥410 / 430</td><td class="num"><span class="m">≥1.15</span></td><td class="num">(−0.03, +0.00)</td><td class="num"><span class="n">170°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note">rejected 2-fold estimate matches BOTT</td></tr>
+<tr><td>1837</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(−5.79, +2.82)</td><td class="num">(−6.23, +2.79)</td><td class="num">94.00</td><td class="num">0.76</td><td class="num">349</td><td class="num">≥420 / 420</td><td class="num"><span class="m">≥1.20</span></td><td class="num">(−0.15, +0.05)</td><td class="num">93.30°</td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1846</td><td>base</td><td style="white-space:nowrap">fallback ±17<br><span class="m">2−fold (+10.3, +32.6) rejected</span></td><td class="num">(+14.76, +6.27)</td><td class="num">94.15</td><td class="num">0.69</td><td class="num">288</td><td class="num">≥350 / 350</td><td class="num"><span class="m">≥1.22</span></td><td class="num">(−0.02, −0.06)</td><td class="num"><span class="n">16°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1847</td><td>base</td><td style="white-space:nowrap">fallback ±17<br><span class="m">2−fold (+10.5, +32.8) rejected</span></td><td class="num">(+15.39, +6.07)</td><td class="num">94.16</td><td class="num">0.77</td><td class="num">265</td><td class="num">≥320 / 320</td><td class="num"><span class="m">≥1.21</span></td><td class="num">(−0.01, −0.12)</td><td class="num"><span class="n">16°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1848</td><td>wide</td><td style="white-space:nowrap">hand−set<br>y [+0, +40], x ±15</td><td class="num">(+17.10, +6.01)</td><td class="num">94.18</td><td class="num">0.71</td><td class="num">234</td><td class="num">≥300 / 300</td><td class="num"><span class="m">≥1.28</span></td><td class="num">(+0.00, −0.11)</td><td class="num"><span class="n">16°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1857</td><td>thick</td><td style="white-space:nowrap">2−fold seed<br>(+1.23, +1.28)</td><td class="num">(+1.50, +2.06)</td><td class="num">94.34</td><td class="num n">2.20</td><td class="num"><span class="n">998</span></td><td class="num">≥740 / 1000</td><td class="num"><span class="m">≥0.74</span></td><td class="num">(−0.40, −0.12)</td><td class="num"><span class="n">170°</span></td><td style="white-space:nowrap"><span class="n">P + B</span></td><td class="note">BOTT never searched above 1000 Å</td></tr>
+<tr><td>1858</td><td>thick</td><td style="white-space:nowrap">2−fold seed<br>(+4.38, +2.15)</td><td class="num">(+4.66, +2.28)</td><td class="num">94.17</td><td class="num n">1.72</td><td class="num">737</td><td class="num">≥770 / 890</td><td class="num"><span class="m">≥1.04</span></td><td class="num">(−0.01, +0.00)</td><td class="num">93.40°</td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1859</td><td>thick</td><td style="white-space:nowrap">2−fold seed<br>(+8.81, +2.91)</td><td class="num">(+8.81, +2.84)</td><td class="num">94.13</td><td class="num e">1.54</td><td class="num">649</td><td class="num">≥630 / 780</td><td class="num"><span class="m">≥0.97</span></td><td class="num">(−0.03, −0.06)</td><td class="num"><span class="n">17°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1901</td><td>thick</td><td style="white-space:nowrap">2−fold seed<br>(+10.54, +3.19)</td><td class="num">(+10.42, +3.09)</td><td class="num">94.10</td><td class="num e">1.48</td><td class="num">626</td><td class="num">≥600 / 760</td><td class="num"><span class="m">≥0.96</span></td><td class="num"><span class="n">(+9.55, −0.02)</span></td><td class="num"><span class="n">16°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note">lean readout unreliable (thick)</td></tr>
+<tr><td>1903</td><td>thick</td><td style="white-space:nowrap">2−fold seed<br>(+10.69, +3.34)</td><td class="num">(+10.54, +3.22)</td><td class="num">94.11</td><td class="num e">1.52</td><td class="num">618</td><td class="num">≥670 / 750</td><td class="num"><span class="m">≥1.08</span></td><td class="num">(−0.02, +0.03)</td><td class="num"><span class="n">170°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1905</td><td>thick</td><td style="white-space:nowrap">2−fold seed<br>(+4.34, +3.16)</td><td class="num">(+4.52, +3.21)</td><td class="num">94.15</td><td class="num e">1.36</td><td class="num">572</td><td class="num">≥610 / 690</td><td class="num"><span class="m">≥1.07</span></td><td class="num">(−0.34, +0.01)</td><td class="num"><span class="n">16°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1907</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(−3.06, +2.58)</td><td class="num">(−3.73, +2.73)</td><td class="num">94.02</td><td class="num e">1.44</td><td class="num">419</td><td class="num">≥510 / 510</td><td class="num"><span class="m">≥1.22</span></td><td class="num">(−0.09, −0.02)</td><td class="num">93.18°</td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1908</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(−5.45, +2.28)</td><td class="num">(−6.09, +2.34)</td><td class="num">93.98</td><td class="num e">1.44</td><td class="num">403</td><td class="num">≥490 / 490</td><td class="num"><span class="m">≥1.22</span></td><td class="num">(−0.05, +0.01)</td><td class="num">93.01°</td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note"></td></tr>
+<tr><td>1910</td><td>base</td><td style="white-space:nowrap">2−fold seed<br>(−10.59, +0.85)</td><td class="num">(−10.49, +0.96)</td><td class="num">94.01</td><td class="num e">1.29</td><td class="num">503</td><td class="num">≥610 / 610</td><td class="num"><span class="m">≥1.21</span></td><td class="num"><span class="n">(−2.73, +0.01)</span></td><td class="num"><span class="n">17°</span></td><td style="white-space:nowrap"><span class="e">P</span></td><td class="note">lean readout unreliable (thick)</td></tr>
 </tbody></table></div>
 <p>Where the data are (altas):</p>
 <ul class="t">
@@ -355,7 +406,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <li><code>scripts/survey/make_session_configs.py</code>: one config per dataset, nearest vacuum, interpolated dose. Defaults now: tilt bounds and fallback ±50 mrad; datasets coarser than 1 Å skipped.</li>
 <li><code>scripts/survey/session_followup.py</code>: <code>summary</code> merges passes (lowest loss per dataset, unfinished runs skipped); <code>ptyrad</code> writes PtyRAD params at the BOTT tilt, with the object depth from the BOTT thickness and the scan step from each file.</li>
 <li><code>bott.experiment.scan_step_A</code>: scan step from the py4DSTEM calibration or a <code>_step&lt;x&gt;A</code> name tag.</li>
-<li>Figures: <code>scripts/analysis/session_pacbed_fits.py</code>, <code>ptyrad_session_sections.py</code>, <code>session_zone_axis.py</code>, <code>laue_schematic.py</code>, <code>symmetry_schematic.py</code>.</li>
+<li>Figures: <code>scripts/analysis/session_pacbed_fits.py</code>, <code>ptyrad_session_sections.py</code>, <code>session_rerun_check.py</code>, <code>session_zone_axis.py</code>, <code>laue_schematic.py</code>, <code>symmetry_schematic.py</code>.</li>
 <li>Tests: fast suite 73 passed, 1 xfailed.</li>
 </ul>
 </section>
@@ -426,7 +477,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <h2>Round 8</h2>
 <p>Also in <code>PLAN.md</code>. Each item: a failing test or a measurement first, then the change.</p>
 <ol class="t">
-<li><b>PtyRAD with enough depth for every dataset.</b> 15 of 29 reconstructions came out as thick as the object, so the depth wrapped. Size the object with a larger margin (or grow it until the FWHM is below ~0.9 of the depth) and rerun those 15. PtyRAD then judges each BOTT fit: a sharp depth sum and straight columns for the tilt, MEP for the thickness.</li>
+<li><b>PtyRAD with enough depth for every dataset.</b> 25 of 29 reconstructions have a thickness FWHM that reaches the object top or bottom (15 of them span the full depth). Size the object with a larger margin, or grow it until the FWHM ends at least 2 slices inside both surfaces, and rerun those 25. For 1857–1903, where the FWHM reaches the entrance surface, first check the depth origin and slice padding. PtyRAD then judges each BOTT fit: a sharp depth sum and straight columns for the tilt, MEP for the thickness.</li>
 <li><b>The BOTT / PtyRAD thickness gap.</b> 0.96–1.23× (median 1.07) where the depth is sufficient. Separate the FWHM definition and depth resolution, electrons scattered outside the detector, and thermal diffuse scattering (frozen phonons in the cupy engine, a free intensity scale in BO).</li>
 <li><b>The zone-axis spot inside the BF disk.</b> (a) Use it as a tilt initialisation and compare it with the 2-fold symmetry centre. (b) Measure how its contrast depends on thickness and crystal structure.</li>
 <li><b>Window mode.</b> Find the best window parameters on the session datasets and compare loss, optimum and speed with the exact cupy engine.</li>
@@ -434,8 +485,14 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 <li><b>Large tilts.</b> With ±50 mrad bounds, measure the paraxial propagator error at 20–50 mrad, and extend the symmetry search (now ±40 mrad) to the same range.</li>
 <li><b>Symmetry estimator robustness.</b> Noise-free synthetic patterns with strong excess lines can pull it to a wrong centre. Weight the BF-disk interior or mask the dark field, and test on the frozen-phonon set.</li>
 <li><b>Region-dependent loss.</b> Every dataset after 18:55 has loss 1.3–1.7, and thickness alone does not explain it.</li>
-<li><b>PtyRAD readouts.</b> Make the lean readout robust on thick objects (1901, 1910), and replace or fix the 004 angle readout (fails on 17 of 29).</li>
-<li><b>Follow-ups.</b> 1744 (PtyRAD 240 Å against BOTT 108 Å), 1857 (BOTT at the 1000 Å bound, PtyRAD 740 Å), and the A100 being slower than the RTX 5000 Ada.</li>
+<li><b>PtyRAD readouts.</b> Make the lean readout robust on thick objects (1901, 1910). Fix the 004 angle readout (fails on 17 of 29): it picks the (3 −3 1) reflection, which falls in the same ±8% ring. Take the larger-d peak, or check the 004 / 220 angle.</li>
+<li><b>Follow-ups.</b>
+<ul>
+<li>1744: PtyRAD ≥ 240 Å against BOTT 108 Å.</li>
+<li>1857: BOTT refit with t<sub>max</sub> above 1000 Å, since it never searched higher; PtyRAD ≥ 740 Å.</li>
+<li>1835: the gate rejected its 2-fold estimate, yet the estimate matches BOTT to 0.3 mrad. Revisit the gate.</li>
+<li>The A100 is slower than the RTX 5000 Ada.</li>
+</ul></li>
 </ol>
 </section>
 
@@ -448,7 +505,7 @@ footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);colo
 </ul>
 </section>
 
-<footer>BOTT round 7 · 2026-12-08 · repo copy authoritative: <code>docs/reports/2026-12-08-bott-round7-report/index.html</code> on <code>chl-dev-s7-fastsim</code> · figures from <code>scripts/analysis/laue_schematic.py</code>, <code>symmetry_schematic.py</code>, <code>session_zone_axis.py</code>, <code>session_pacbed_fits.py</code>, <code>ptyrad_session_sections.py</code>, <code>plot_simulator_bench.py</code>, <code>scripts/survey/session_followup.py</code></footer>
+<footer>BOTT round 7 · 2026-12-08 · repo copy authoritative: <code>docs/reports/2026-12-08-bott-round7-report/index.html</code> on <code>chl-dev-s7-fastsim</code> · figures from <code>scripts/analysis/laue_schematic.py</code>, <code>symmetry_schematic.py</code>, <code>session_zone_axis.py</code>, <code>session_pacbed_fits.py</code>, <code>ptyrad_session_sections.py</code>, <code>session_rerun_check.py</code>, <code>plot_simulator_bench.py</code>, <code>scripts/survey/session_followup.py</code></footer>
 </div>
 </body>
 </html>
