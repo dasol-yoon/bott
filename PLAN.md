@@ -592,6 +592,31 @@ evaluation is deferred to round 11. No PtyRAD runs.
    the disk: search outward along the dip direction); 1857 with t_max from I_BF; 1744 (108 A); the region-dependent
    loss (every dataset after 18:55 has loss 1.3-1.7 against 0.5-0.9 before; check whether it survives the re-fit).
 
+### Round 9 findings so far (2026-12-09, branch chl-dev-s9-expfit)
+
+- **Item 1 done.** `bo.tilt_init: bfdf` (seed / screen / wide), `bo.thickness_init: ibf`, `simulation.window_px: auto`,
+  exact full-canvas polish (`bo.polish_exact`). The survey (`session_20260909_r9`) runs from the new starts.
+- **Aberrations do not belong in BOTT's model.** The position-averaged PACBED of a periodic crystal does not depend
+  on the probe aberrations: PACBED(k) = sum_g |A(k-g)|^2 |T_g(k-g)|^2, the cross terms average out over a unit cell.
+  Exact engine, 250 and 500 A: C10 +-200, C12 200, C21 and C23 4000 A all change the loss by < 1e-6. A single probe
+  position (the control) moves by 400-600, a 0.25 mrad tilt step by 4-5. With frozen phonons each configuration breaks
+  the unit-cell symmetry: 4 configurations leave 0.007-0.027 (more than a 0.25 mrad tilt step), 16 leave 4.0-5.2x less,
+  i.e. averaging noise that falls as 1/n. Aberrations cannot explain the 1804-1808 offset; the "1806 with the
+  aberrations free" case is moot.
+- **Tilt-thickness coupling grows with thickness.** Thickness profiled, a 2 mrad tilt error shifts the best thickness
+  by <= 18 A at 250 A but by up to -160 A at 500 A (tilt_x is ~2.5x more sensitive than tilt_y).
+- **Detector blur (decision R9-1).** The simulated pattern is resampled onto the detector grid and then blurred; sigma
+  is in detector pixels (the crop does not rebin). Two terms: `sigma_detector`, the PSF, fitted once against the
+  full-canvas simulation (0.68 px on 1758), and `sigma_window`, the window engine's own blur from its coarser k-grid
+  (sigma_applied^2 + sigma_window^2 = sigma_detector^2; ~0.35 x its k-step in detector px). The window engine applies
+  its own fit. Rejected after benchmarking (`scripts/synthetic/bench_detect_pad.py`, 1758 at 219 A): zero-padding the
+  window's exit waves (worse fits, 2.6-7x slower: the window wave is periodic, padding adds edge ringing) and applying
+  sigma_detector to the window engines (15-20 % more model error, tilt_x biased -0.50 / -0.25 mrad at 128 / 192 px).
+- **Open: the 128 px window floor.** A 128 px window (12.8 A) also cuts the vacuum probe's tails: loss 0.37 against
+  the full canvas at 219 A, against 0.11 at 192 px. Only datasets with t_max < ~170 A get it.
+- **1857** hit the top of its I_BF thickness range (1340 of 1342 A, loss 2.000; round 7: 998 A); follow-up with the
+  range to 2400 A (`session_20260909_r9_followup`).
+
 ## Round 10 (planned, revised 2026-12-09): fine-tune the PtyRAD reconstructions (toward question 4)
 
 Goal (user, 2026-12-09): reconstructions good enough to gauge BOTT accuracy later. Run at the round-9 BOTT values.
