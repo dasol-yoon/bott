@@ -23,6 +23,12 @@ All notable changes to this project will be documented in this file.
   `scripts/analysis/ptyrad_r8_compare.py`.
 - Analysis: `session_za_overlay.py`, `session_init_estimators.py`, `validate_tilt_estimators.py`,
   `za_spot_contrast.py`, `session_bf_intensity.py`; benches `tilt_line_loss.py`, `static_vs_phonon_tilt.py`.
+- `bf_dip` returns the dip magnitude as `info["dip"]` (was `info["depth"]`, ambiguous next to object depth); the
+  scripts and JSON outputs follow.
+- Figures: `za_dip_rows.py` (exp / sim / difference for chosen datasets: is the dip visible in the experiment alone),
+  `ptyrad_r8_contact.py` (depth-summed phase, round 7 against the round-8 variants).
+- PLAN.md: the four core questions, reviewed every round; rounds 9 (BOTT, questions 1-3) and 10 (PtyRAD, question 4,
+  thickness gap) revised.
 - Report: `docs/reports/2026-12-09-bott-round8-report/`.
 
 ## 2026.12.08 round 7 (branch chl-dev-s7-fastsim)
