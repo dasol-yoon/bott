@@ -57,7 +57,7 @@ def run_estimators(pat, vac, center, R, mpp):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--npz", required=True)
+    ap.add_argument("--npz", nargs="+", required=True, help="one or more files; patterns are averaged by n_configs")
     ap.add_argument("--thickness", type=float, nargs="+", default=[100, 200, 300, 400, 600, 800, 1000, 1200])
     ap.add_argument("--conv-mrad", type=float, default=30.0)
     ap.add_argument("--psf", type=float, default=1.0, help="detector PSF sigma [px]")
@@ -66,9 +66,12 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--json", required=True)
     a = ap.parse_args()
-    d = np.load(a.npz)
+    ds = [np.load(f) for f in a.npz]
+    d = ds[0]
     meta = json.loads(str(d["meta"]))
-    pats, pt, tilts = d["patterns"], d["pattern_thickness_A"], d["tilts_det"]
+    w = np.array([float(x["n_configs"]) for x in ds])
+    pats = sum(wi * x["patterns"].astype(np.float64) for wi, x in zip(w, ds)) / w.sum()
+    pt, tilts = d["pattern_thickness_A"], d["tilts_det"]
     mpp, center = float(meta.get("det_mrad_per_px", 1.0224)), np.array(meta.get("det_center", (64.0, 64.0)))
     R = a.conv_mrad / mpp
     rng = np.random.default_rng(a.seed)
@@ -88,7 +91,7 @@ def main():
             print(f"{meta['tilts'][i][0]} |tilt| {np.hypot(*tr):4.0f}  t {pt[k]:5.0f}  "
                   + "  ".join(f"{m} {np.hypot(*(np.asarray(v['tilt']) - tr)):5.1f}"
                               + (" G" if v.get("gate") else "") for m, v in est.items()), flush=True)
-    json.dump({"psf_px": a.psf, "dose": a.dose, "npz": a.npz, "rows": rows}, open(a.json, "w"), indent=1)
+    json.dump({"psf_px": a.psf, "dose": a.dose, "npz": a.npz, "n_configs": float(w.sum()), "rows": rows}, open(a.json, "w"), indent=1)
 
     from _style import plt, setup
     setup()
