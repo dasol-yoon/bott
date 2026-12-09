@@ -23,8 +23,13 @@ All notable changes to this project will be documented in this file.
   reads the scan step from each file and skips sets coarser than 1 A (`--max-step-A`).
 - Quality-check figures `scripts/analysis/session_pacbed_fits.py` (exp / sim / residual per set) and
   `ptyrad_session_sections.py` (depth sum, xz / yz sections, lean, FWHM, theta004).
-- Session 2026-09-09 surveyed in three passes (base; wide tilt for sets that stopped at +-17 mrad; t <= 1000 A for
-  six thick sets). 1841, 1842 and 1844 were scanned at 4 A over 607 A, not 0.5 A.
+- Session 2026-09-09 surveyed in three passes (base; wide tilt for datasets that stopped at +-17 mrad; t <= 1000 A
+  for six thick datasets). 1841, 1842 and 1844 were scanned at 4 A over 607 A, not 0.5 A: renamed `*_step4A.hdf5`
+  on altas and excluded (`bott.experiment.scan_step_A`, `--max-step-A` in both generators). Test set: the 29
+  datasets at 0.5 A, all reconstructed with PtyRAD at the BOTT tilt.
+- `make_session_configs.py`: tilt bounds and fallback default to +-50 mrad (abTEM's ~1 degree paraxial warning is
+  not a cap).
+- Schematic of the 2-fold symmetry estimate, `scripts/analysis/symmetry_schematic.py`. Round 8 plan in `PLAN.md`.
 
 ## 2026.12.08 (chl-dev refactor, branches chl-dev-s0 ... chl-dev-s6)
 - One convention everywhere (quanpty / PtyRAD): `(ky, kx)` patterns, PtyRAD object tilt `(tilt_y, tilt_x)`,
