@@ -72,7 +72,8 @@ def main():
 
     ax = axs[2]
     full_s = next(r["s_per_stack"] for r in sb if r["window"] is None)
-    for c, (lab, d) in zip(_style.SERIES, [("no padding", win_fit), ("zero-padded detection", padded)]):
+    for c, (lab, d) in zip([_style.SERIES[0], _style.SERIES[2]],          # same colours as the middle panel
+                           [("no padding", win_fit), ("zero-padded detection", padded)]):
         w = [k for k in ws if k in d]
         ax.plot(w, [d[k]["s_per_stack"] for k in w], color=c, marker="o", ms=5, label=lab)
     ax.axhline(full_s, color=_style.TEXT2, ls=":", lw=1.2)
