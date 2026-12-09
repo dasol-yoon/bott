@@ -126,9 +126,20 @@ def lines_score_map(hp, mask, center, search_px, step_px=1.0, r_min_px=3.0, mode
     return off, S
 
 
+def symmetry_significance(S, ov, n_mask):
+    """2-fold score as a significance: under noise the overlap-normalised correlation S spreads as ~ sqrt(2 / N),
+    N = number of overlapping pixels, so S * sqrt(N / 2) ranks centres by how unlikely their score is by chance.
+    Without it the score spikes where the overlap is small (the ends of the allowed region), which is where the
+    round-7 estimate landed on the wide-tilt datasets."""
+    return S * np.sqrt(np.maximum(ov * n_mask, 1.0) / 2.0)
+
+
 def zone_axis_position(img, center, bf_radius_px, method="laue", search_mrad=40.0, mrad_per_px=1.0,
-                       min_overlap=0.25):
-    """Zone-axis position c (row, col) in pixels relative to ``center``, and the score map, by ``method``."""
+                       min_overlap=0.25, norm="overlap"):
+    """Zone-axis position c (row, col) in pixels relative to ``center``, and the score map, by ``method``.
+
+    ``norm`` (symmetry only): overlap = round-7 overlap-normalised correlation; z = its significance
+    (:func:`symmetry_significance`)."""
     hp, mask = prepare(img, center, bf_radius_px)
     search_px = search_mrad / mrad_per_px
     if method == "laue":
@@ -153,6 +164,8 @@ def zone_axis_position(img, center, bf_radius_px, method="laue", search_mrad=40.
         return np.array([c1[0] - center[0], c1[1] - center[1]]), {"offsets_px": off, "score": S, "best": float(F.max())}
     if method == "symmetry":
         rows, cols, S, ov = symmetry_map(hp, mask)
+        if norm == "z":
+            S = symmetry_significance(S, ov, mask.sum())
         R, C = np.meshgrid(rows - center[0], cols - center[1], indexing="ij")
         ok = (ov >= min_overlap) & (np.hypot(R, C) <= search_px)
         Sm = np.where(ok, S, -np.inf)
@@ -201,7 +214,8 @@ def significance(score_map, sep_steps=5):
     return float((S[i, j] - med) / mad), edge, prom
 
 
-def estimate_tilt(img, center, bf_radius_px, mrad_per_px, method="laue", search_mrad=40.0):
+def estimate_tilt(img, center, bf_radius_px, mrad_per_px, method="laue", search_mrad=40.0, min_overlap=0.25,
+                  norm="overlap"):
     """Detector-frame object tilt (tilt_y, tilt_x) in mrad from the Laue-arc (or 2-fold) centre of a PACBED.
 
     ``info['significant']`` says whether a centre was found: z >= Z_MIN, the peak >= EDGE_PX steps inside the searched
@@ -210,7 +224,7 @@ def estimate_tilt(img, center, bf_radius_px, mrad_per_px, method="laue", search_
     with method symmetry and 1/32 with laue; on simulations it passes 2/34 frozen-phonon cases (both right) and
     rejects every static one."""
     c_px, info = zone_axis_position(img, center, bf_radius_px, method=method, search_mrad=search_mrad,
-                                    mrad_per_px=mrad_per_px)
+                                    mrad_per_px=mrad_per_px, min_overlap=min_overlap, norm=norm)
     c = c_px * mrad_per_px
     z, edge, prom = significance(info["score"])
     info.update({"method": method, "zone_axis_mrad": c.tolist(), "z": z, "edge_steps": edge, "prominence": prom,

@@ -39,6 +39,10 @@ def estimates(e, methods):
         ty, tx, info = laue.estimate_tilt(e.full_pattern, e.full_center_px, R, e.mrad_per_px, method="symmetry")
         out["twofold"] = {"tilt": [ty, tx], "gate": info["significant"], "z": info["z"],
                           "prominence": info["prominence"], "edge": info["edge_steps"]}
+    for m, kw in (("twofold_z", {"norm": "z", "min_overlap": 0.1, "search_mrad": 50.0}),):
+        if m in methods:
+            ty, tx, info = laue.estimate_tilt(e.full_pattern, e.full_center_px, R, e.mrad_per_px, method="symmetry", **kw)
+            out[m] = {"tilt": [ty, tx], "z": info["z"], "prominence": info["prominence"], "edge": info["edge_steps"]}
     if "bf_dip" in methods:
         pos, info = zone_axis.bf_dip(e.pattern, e.vacuum, e.center_px, R)
         t = laue.SIGN * pos * e.mrad_per_px

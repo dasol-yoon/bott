@@ -70,11 +70,13 @@ def _df_prepared(img, center, bf_radius_px, edge_px=4.0):
     return np.where(df, hp, 0.0), df
 
 
-def df_twofold(img, center, bf_radius_px, search_px=50.0, min_overlap=0.25):
+def df_twofold(img, center, bf_radius_px, search_px=50.0, min_overlap=0.1, norm="z"):
     """2-fold symmetry centre of the dark-field pattern (BF disk masked). Returns (position rel. to center, info)."""
-    from bott.laue import significance, symmetry_map
+    from bott.laue import significance, symmetry_map, symmetry_significance
     hp, m = _df_prepared(img, center, bf_radius_px)
     rows, cols, S, ov = symmetry_map(hp, m)
+    if norm == "z":
+        S = symmetry_significance(S, ov, m.sum())
     R, C = np.meshgrid(rows - center[0], cols - center[1], indexing="ij")
     ok = (ov >= min_overlap) & (np.hypot(R, C) <= search_px)
     Sm = np.where(ok, S, np.nan)
