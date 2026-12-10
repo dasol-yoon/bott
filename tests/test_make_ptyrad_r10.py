@@ -17,7 +17,8 @@ AB = {"C10": 210.9, "C12a": 6.6, "C12b": -13.78, "C21a": -1139.69, "C21b": 415.4
 def params(fit=None):
     base = yaml.safe_load((REPO / "scripts/calibrate/ptyrad_si1758_template.yaml").read_text(encoding="utf-8"))
     run = {"label": "s1758", "pattern": "/data/1758.hdf5", "tilt": [2.3149, 4.9211],
-           "fit": fit or {"aberrations_mid": AB, "simu_npix_needed": 192, "meta": {"step": 0.5002768623205391}}}
+           "fit": fit or {"aberrations_mid": AB, "simu_npix_needed": 192, "meta": {"step": 0.5002768623205391},
+                                               "wavelength": 0.0196875, "dx_ptyrad": 0.150444}}
     return mp10.make_params(base, run, "/out")
 
 
@@ -35,16 +36,17 @@ def test_higher_order_template_terms_do_not_survive():
     base = yaml.safe_load((REPO / "scripts/calibrate/ptyrad_si1758_template.yaml").read_text(encoding="utf-8"))
     base["init_params"]["probe_aberrations"]["Cs"] = 5000
     run = {"label": "s", "pattern": "p", "tilt": [0, 0],
-           "fit": {"aberrations_mid": AB, "simu_npix_needed": 128, "meta": {"step": 0.5}}}
+           "fit": {"aberrations_mid": AB, "meta": {"step": 0.5}, "wavelength": 0.0196875, "dx_ptyrad": 0.150444}}
     p = mp10.make_params(base, run, "/out")
     assert "Cs" not in p["init_params"]["probe_aberrations"]
-    assert p["init_params"]["simu_Npix"] is None                 # 128 px is the detector grid: no resampling
 
 
 def test_recon_settings():
     p = params()
     rp, up = p["recon_params"], p["model_params"]["update_params"]
-    assert rp["NITER"] == 200 and rp["BATCH_SIZE"] == {"size": 16, "grad_accumulation": 1}
+    assert rp["NITER"] == 200
+    b = rp["BATCH_SIZE"]
+    assert b["size"] * b["grad_accumulation"] == 16
     assert rp["INDICES_MODE"] == {"mode": "center", "subscan_slow": 64, "subscan_fast": 64}
     assert up["obja"]["lr"] == up["objp"]["lr"] == 1e-3
     assert up["probe"]["lr"] == 1e-4 and up["probe_pos_shifts"]["lr"] == 5e-4        # unchanged
@@ -71,3 +73,22 @@ def test_runs_cover_the_thin_datasets_with_the_polished_bott_values(tmp_path):
     assert runs[0]["thickness_A"] == 219.0
     with pytest.raises(FileNotFoundError):
         mp10.make_runs(rows, tmp_path, "/data", names=["1857"])
+
+
+def test_window_holds_the_probe_at_the_bottom_slice_with_its_walk():
+    base = yaml.safe_load((REPO / "scripts/calibrate/ptyrad_si1758_template.yaml").read_text(encoding="utf-8"))
+    fit = {"aberrations_mid": AB, "simu_npix_needed": 192, "meta": {"step": 0.5}, "wavelength": 0.0196875,
+           "dx_ptyrad": 0.150444}
+    w = {}
+    for name, tilt in (("flat", [0.0, 0.0]), ("tilted", [-33.6, -1.7])):
+        p = mp10.make_params(base, {"label": "s", "pattern": "p", "tilt": tilt, "fit": fit}, "/out")
+        assert p["init_params"]["simu_match_mode"] == "resample"
+        w[name] = p["init_params"]["simu_Npix"]
+    assert w["flat"] == 256                                      # ~26 A at 70 %: 38 A
+    assert w["tilted"] >= 512                                    # 16 A of walk: the probe needs ~55 A of window
+
+
+def test_large_windows_split_the_batch_but_keep_16_positions_per_update():
+    assert mp10.batch(320) == {"size": 16, "grad_accumulation": 1}
+    assert mp10.batch(448) == {"size": 8, "grad_accumulation": 2}
+    assert mp10.batch(576) == {"size": 4, "grad_accumulation": 4}

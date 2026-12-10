@@ -5,8 +5,10 @@
     probe      every fast-acbf aberration (C10, C12, C21, C23; fit.json of ptyrad_work preparation/acbf.py). The fitted
                C10 is at the mid-plane of the object box and PtyRAD v1's probe starts at the top of it:
                C10 = C10_mid - 250 A (PtyRAD v2: probe.init.reference_plane mid)
-    window     simu_Npix = the fit's simu_npix_needed (the probe's 90 % diameter through the 500 A box, 64 px steps)
-    scan       central 64 x 64, batch 16 (256 updates per iteration), 200 iterations
+    window     simu_Npix so that the probe at the bottom slice, with the sideways walk of the tilted propagator, fills at
+               most 70 % of it (user, 2026-12-10; scripts/analysis/ptyrad_probe_extent.py), in 64 px steps
+    scan       central 64 x 64, batch 16 (256 updates per iteration), 200 iterations; a window too large for a 20 GB
+               slice splits the 16 by gradient accumulation
     lr         object 1e-3 (amplitude and phase); probe 1e-4 and positions 5e-4 as in the template
 
     python scripts/survey/make_ptyrad_r10.py --table r9_table.json --acbf ~/scratch/bott-bench/r10/acbf \
@@ -15,14 +17,34 @@
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
+from ptyrad_probe_extent import extent, probe, window_px  # noqa: E402
 
 THIN = ["1744", "1758", "1804", "1806", "1807", "1808", "1810", "1811", "1814", "1816", "1817", "1818", "1819", "1820",
         "1822", "1835", "1837", "1846", "1847", "1848"]
 NLAYER, DZ_A = 50, 10.0
 NITER, BATCH, SUBSCAN, OBJ_LR = 200, 16, 64, 1e-3
+CONV_MRAD = 30.0
+MAX_VOXELS = 1.2e8          # batch x layers x px^2 that fits a 2g.20gb slice with 6 probe modes (round 8)
+
+
+def batch(npix):
+    size = BATCH
+    while size > 1 and size * NLAYER * npix ** 2 > MAX_VOXELS:
+        size //= 2
+    return {"size": size, "grad_accumulation": BATCH // size}
+
+
+def window(ab, tilt, fit):
+    """simu_Npix for an entrance probe ab at this tilt, and the extent it is based on."""
+    lam, dx = fit["wavelength"], fit["dx_ptyrad"]
+    e = extent(probe(ab, CONV_MRAD, lam, dx), dx, lam, (NLAYER - 1) * DZ_A, tilt)
+    return window_px(e["centred_A"], dx), e
 
 
 def make_params(base, run, out_dir):
@@ -32,7 +54,7 @@ def make_params(base, run, out_dir):
     ab = {k: float(v) for k, v in fit["aberrations_mid"].items()}
     ab["C10"] = round(ab["C10"] - NLAYER * DZ_A / 2, 2)
     ip["probe_aberrations"] = ab
-    w = int(fit["simu_npix_needed"])
+    w, _ = window(ab, run["tilt"], fit)
     ip["simu_Npix"], ip["simu_match_mode"] = (w, "resample") if w > 128 else (None, None)
     ip["meas_params"]["path"] = run["pattern"]
     ip["pos_scan_step_size"] = round(float(fit["meta"]["step"]), 4)
@@ -40,7 +62,7 @@ def make_params(base, run, out_dir):
     for k in ("obja", "objp"):
         p["model_params"]["update_params"][k]["lr"] = OBJ_LR
     p["hypertune_params"]["if_hypertune"] = False
-    rp.update({"NITER": NITER, "SAVE_ITERS": 50, "BATCH_SIZE": {"size": BATCH, "grad_accumulation": 1},
+    rp.update({"NITER": NITER, "SAVE_ITERS": 50, "BATCH_SIZE": batch(w),
                "INDICES_MODE": {"mode": "center", "subscan_slow": SUBSCAN, "subscan_fast": SUBSCAN},
                "output_dir": str(Path(out_dir) / run["label"]), "postfix": run["label"]})
     return p
@@ -80,10 +102,10 @@ def main():
                                                           encoding="utf-8")
         ip = p["init_params"]
         print(f"{run['label']}: C10 {ip['probe_aberrations']['C10']:+7.1f}  simu_Npix {ip['simu_Npix']}  "
-              f"tilt {ip['tilt_params']['init_tilts'][0]}  BOTT t {run['thickness_A']:.0f} A")
+              f"batch {p['recon_params']['BATCH_SIZE']['size']}  tilt {ip['tilt_params']['init_tilts'][0]}  BOTT t {run['thickness_A']:.0f} A")
     (out / "joblist.txt").write_text("".join(f"{a.run_dir}/params_{r['label']}.yaml\n" for r in runs))
     (out / "runs.json").write_text(json.dumps([{**r, "fit": {k: r["fit"][k] for k in ("aberrations_mid",
-                                                                                       "simu_npix_needed")}}
+                                                                                       "wavelength", "dx_ptyrad")}}
                                                for r in runs], indent=1))
 
 
