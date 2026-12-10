@@ -24,7 +24,8 @@ F = {n: 100 * v["square_bg"] for n, v in e.items()}
 order = sorted(F, key=lambda n: -F[n])
 _style.setup()
 fig, ax = plt.subplots(figsize=(10, 8.4), constrained_layout=True)
-ax.axvline(100, color=_style.GRID, lw=1.5, zorder=0)
+ax.axvline(80, color=_style.GRID, lw=1.5, zorder=0)
+ax.text(81, 100.62, "80 nm", fontsize=8.5, va="center", color=_style.TEXT2)
 ax.plot(t, y, color=_style.SERIES[0], zorder=1)
 ylab = np.linspace(100.6, 98.0, len(order))
 XL = 150

@@ -19,6 +19,9 @@ All notable changes to this project will be documented in this file.
   `scripts/analysis/plot_round9_starts.py`.
 - Frozen phonons on the experimental data: `scripts/synthetic/thickness_profile_phonons.py`,
   `phonon_tilt_grid.py`, `phonon_branch_compare.py` (thin vs thick branch on the same configurations).
+- Beam-intensity thickness check: `scripts/synthetic/pacbed_stack.py` (uncropped PACBEDs against thickness),
+  `transmitted_fraction_curves.py`; `scripts/analysis/transmitted_fraction.py`, `transmitted_fraction_compare.py`,
+  `plot_transmitted_fraction.py`, `plot_square_fraction.py`. `bf_thickness_curves.py` gains `every_n_slices`.
 - PLAN.md: round-9 findings; round-10 BOTT carry-overs (phonons for thick datasets, branch decision, screen cost).
 - Report: `docs/reports/2026-12-09-bott-round9-report/`.
 

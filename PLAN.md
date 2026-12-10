@@ -615,7 +615,7 @@ evaluation is deferred to round 11. No PtyRAD runs.
 - **Window floor raised to 192 px** (`bott/initial_guess.window_px(min_px=192)`). A 128 px window (12.8 A) also cuts
   the vacuum probe's tails: loss 0.37 against the full canvas at 219 A, against 0.11 at 192 px.
 - **Item 2 done: the survey from the new starts (`session_20260909_r9`, 29/29 rc 0;
-  `scripts/survey/round9_table.py`).** Every dataset reproduces round 7's tilt within 0.67 mrad (24/28 within
+  `scripts/survey/round9_table.py`).** Every dataset reproduces round 7's tilt within 0.67 mrad (25/29 within
   0.25 mrad); thickness identical except 1744 / 1758 (-4 A), 1847 (+4 A) and 1857 / 1858 (at the top of the I_BF range).
   Modes: seeded 19, screened 6, wide fallback 4 (1818, 1846, 1847, 1848). Start -> result: seeded 0.09-3.35 mrad
   (1804-1808 ~2.5-3.4, the known offset), screened 0.57-3.83, wide 6-26. Evaluations to converge (0.25 mrad, 0.01
@@ -633,21 +633,24 @@ evaluation is deferred to round 11. No PtyRAD runs.
   loss. Per-branch phonon BO fits (thin [400, 1000] A, thick [1000, 2400] A; 4 configurations, tilt +-2 mrad,
   `session_20260909_r9_phonon_branch`) decide the branch per dataset; margins below ~0.03 are compared on the same
   configurations (`scripts/synthetic/phonon_branch_compare.py`), since configurations drawn for different t_max
-  differ by the configuration noise. **Results:** thick branch, clear, on 1857, 1858, 1859, 1905, 1907, 1908
+  differ by the configuration noise. **Results (what the pattern fit prefers, not the settled thickness):** thick branch, clear, on 1857, 1858, 1859, 1905, 1907, 1908
   (1394-1851 A, margins 0.08-0.46); thick, weak, on 1901 and 1903 (~1480 A against ~660 A; paired over 8 seeds x 2
-  shared configurations: -0.008 +- 0.004 and -0.011 +- 0.004, 2.1 and 2.8 sigma; PtyRAD to arbitrate); thin on 1910
+  shared configurations: -0.008 +- 0.004 and -0.011 +- 0.004, 2.1 and 2.8 sigma); thin on 1910
   (634 A, by 0.32). Best-branch loss 0.34-0.92 against static 1.3-2.0. The phonon fits move the tilt 0.1-1.5 mrad from
   the static fit (1907, 1908 ~1.4-1.5), so the branch decision needs the tilt refitted per branch: a +-0.5 mrad tilt
   grid picked the wrong branch for 1908.
-- **Scattered intensity contradicts the thick branch** (user suggestion, 2026-12-09). Fraction of the beam in
-  40-60 mrad, measured against the drift-corrected vacuum, against phonon simulation at each dataset's tilt (sampling
-  0.068 A, anti-aliasing cutoff 95 mrad > detector edge 62.5 mrad; `scripts/analysis/transmitted_fraction.py`,
-  `scripts/synthetic/transmitted_fraction_curves.py`, `transmitted_fraction_compare.py`). Thin datasets: measured =
-  0.0083 + 0.934 x simulated (residual 0.0006), thickness to 26 A rms leave-one-out. Thick datasets: 450-770 A (1859,
-  1901, 1903 within 40 A of the thin branch; 1905-1908 at 455-484 A, thinner than any pattern-fit minimum); the
-  thick branch would need slope 0.34-0.47, excluded. Hypothesis: the model lacks diffuse intensity (the 0.0083),
-  which the pattern fit can only supply through thickness, biasing it to the thick branch. F(R) itself is unusable
-  (offset neither constant across datasets nor across radii).
+- **Beam-intensity thickness check** (user, 2026-12-09). Fraction of the beam on the whole 128 x 128 detector against
+  the drift-corrected vacuum, on a zero-tilt Si [110] simulation to 200 nm (8 phonon configurations, dx 0.04 A, mask
+  164 mrad, detector corner 92 mrad; `scripts/synthetic/pacbed_stack.py`, `transmitted_fraction_curves.py`,
+  `scripts/analysis/plot_square_fraction.py`). 1.4 % of the beam per 100 nm; +-0.33 % (+-24 nm) per dataset. Thick
+  datasets read 64-130 nm (1857 130; jointly with the pattern fit ~150-160), all below the thick branch by 1.5-3.2
+  sigma. Own tilt against zero tilt: <= 0.054 % of the beam. Not converged in dx (finer reads thinner).
+  - An amorphous layer from the FIB is not modelled. It reads as extra thickness (~1.5 nm per nm, single-scattering
+    estimate), so it moves the intensity further from the thick branch; its effect on the pattern fit is untested.
+  - This replaces the 40-60 mrad ring result (450-770 A), which was over-read: the ring was chosen after other
+    radii, and its 0.83 % offset is unexplained. BOTT's fit uses only +-40 mrad, so the ring excess cannot bias it.
+  - **Working split (user): below ~80 nm PtyRAD, above it EELS.** Thin datasets: PtyRAD. 1907, 1908, 1910: borderline.
+    1857, 1858, 1859, 1901, 1903, 1905: probably EELS.
 - **The I_BF range** (calibrated on static thicknesses) covers 300-1080 A on 1859-1910 and so excludes the thick
   branch; recalibrate against phonon thicknesses (round 10).
 - **Memory:** 4 phonon configurations on the full canvas at 2400 A need ~27 GB (8 do not fit in 32 GB).
@@ -658,11 +661,11 @@ Goal (user, 2026-12-09): reconstructions good enough to gauge BOTT accuracy late
 
 0. **Carried from round 9 (BOTT):** frozen phonons as the default model for thick datasets (t > ~500 A) with a
    memory-aware configuration count; the thickness-branch decision built into the fit (both branches profiled on the
-   same configurations) and the diffuse-intensity term the scattered-intensity check calls for (test: does the thick
-   branch survive it?); a coarse first pass for the candidate screen (45-60 min on a thick dataset); the wide
+   same configurations); a test fit with an amorphous surface layer (does the thick branch survive it?); a coarse first pass for the candidate screen (45-60 min on a thick dataset); the wide
    fallback seeded at the best wide-grid point, not the best candidate.
 
-1. **Tune PtyRAD** on the validation subset: batch 16 on the 64 x 64 sub-scan (256 updates per iteration; or the
+1. **Tune PtyRAD** on the validation subset below ~80 nm (above it: EELS thickness first; 1907 / 1908 / 1910 test the
+   limit): batch 16 on the 64 x 64 sub-scan (256 updates per iteration; or the
    full scan), a probe initialised with C12, C21 and C23 from acBF, window and simu_Npix grown with thickness,
    iterations to convergence, depth 1.2 t + 50 A, C10 from tcBF below ~10 nm and from the comb candidates above.
    Pass: resolved dumbbells in the depth sum, a contained depth profile, the same profile from two C10 starts.
