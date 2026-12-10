@@ -73,3 +73,17 @@ def test_runs_cover_the_thin_datasets_with_the_polished_bott_values(tmp_path):
     assert runs[0]["thickness_A"] == 219.0
     with pytest.raises(FileNotFoundError):
         mp10.make_runs(rows, tmp_path, "/data", names=["1857"])
+
+
+def test_rerun_window_splits_the_batch_to_fit_the_gpu():
+    base = yaml.safe_load((REPO / "scripts/calibrate/ptyrad_si1758_template.yaml").read_text(encoding="utf-8"))
+    for npix, g in ((384, 1), (512, 2), (576, 4)):
+        run = {"label": "s1818", "pattern": "p", "tilt": [0, 0], "npix": npix,
+               "fit": {"aberrations_mid": AB, "meta": {"step": 0.5}}}
+        p = mp10.make_params(base, run, "/out")
+        assert p["init_params"]["simu_Npix"] == npix
+        assert p["recon_params"]["BATCH_SIZE"] == {"size": 16 // g, "grad_accumulation": g}      # 16 in effect
+
+
+def test_rerun_covers_only_the_datasets_over_the_window_rule():
+    assert set(mp10.RERUN) < set(mp10.THIN) and min(mp10.RERUN.values()) > mp10.NPIX

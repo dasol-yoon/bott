@@ -5,8 +5,9 @@
     probe      every fast-acbf aberration (C10, C12, C21, C23; fit.json of ptyrad_work preparation/acbf.py). The fitted
                C10 is at the mid-plane of the object box and PtyRAD v1's probe starts at the top of it:
                C10 = C10_mid - 250 A (PtyRAD v2: probe.init.reference_plane mid)
-    window     simu_Npix 384 for every dataset (user, 2026-12-10): the probe at the bottom slice is at most 31 A wide, 54 %
-               of it (rule: below 70 %; tracked by scripts/analysis/ptyrad_probe_extent.py)
+    window     simu_Npix 384 for every dataset first (user, 2026-12-10). --rerun writes the second pass: the six datasets
+               whose beam plus sideways walk at the bottom slice takes more than 70 % of it (RERUN; measured by
+               scripts/analysis/ptyrad_probe_extent.py), everything else unchanged
     scan       central 64 x 64, batch 16 (256 updates per iteration), 200 iterations
     lr         object 1e-3 (amplitude and phase); probe 1e-4 and positions 5e-4 as in the template
 
@@ -25,6 +26,8 @@ THIN = ["1744", "1758", "1804", "1806", "1807", "1808", "1810", "1811", "1814", 
 NLAYER, DZ_A = 50, 10.0
 NITER, BATCH, SUBSCAN, OBJ_LR = 200, 16, 64, 1e-3
 NPIX = 384
+RERUN = {"1816": 512, "1817": 512, "1818": 576, "1819": 512, "1820": 512, "1822": 512}     # second pass
+GPU_LOAD = 1.2e8          # batch x slices x px^2 that fits a 2g.20gb slice
 
 
 def make_params(base, run, out_dir):
@@ -34,14 +37,16 @@ def make_params(base, run, out_dir):
     ab = {k: float(v) for k, v in fit["aberrations_mid"].items()}
     ab["C10"] = round(ab["C10"] - NLAYER * DZ_A / 2, 2)
     ip["probe_aberrations"] = ab
-    ip["simu_Npix"], ip["simu_match_mode"] = NPIX, "resample"
+    npix = run.get("npix", NPIX)
+    ip["simu_Npix"], ip["simu_match_mode"] = npix, "resample"
+    accum = next(g for g in (1, 2, 4, 8, 16) if BATCH // g * NLAYER * npix ** 2 <= GPU_LOAD)
     ip["meas_params"]["path"] = run["pattern"]
     ip["pos_scan_step_size"] = round(float(fit["meta"]["step"]), 4)
     ip["tilt_params"] = {"tilt_type": "all", "init_tilts": [[round(float(t), 3) for t in run["tilt"]]]}
     for k in ("obja", "objp"):
         p["model_params"]["update_params"][k]["lr"] = OBJ_LR
     p["hypertune_params"]["if_hypertune"] = False
-    rp.update({"NITER": NITER, "SAVE_ITERS": 50, "BATCH_SIZE": {"size": BATCH, "grad_accumulation": 1},
+    rp.update({"NITER": NITER, "SAVE_ITERS": 50, "BATCH_SIZE": {"size": BATCH // accum, "grad_accumulation": accum},
                "INDICES_MODE": {"mode": "center", "subscan_slow": SUBSCAN, "subscan_fast": SUBSCAN},
                "output_dir": str(Path(out_dir) / run["label"]), "postfix": run["label"]})
     return p
@@ -70,11 +75,15 @@ def main():
     ap.add_argument("--data-dir", required=True, help="4D-STEM directory as the cluster sees it")
     ap.add_argument("--run-dir", required=True, help="output directory as the cluster sees it")
     ap.add_argument("--write-dir", required=True, help="where to write the params here")
+    ap.add_argument("--rerun", action="store_true", help="second pass: the RERUN datasets at their larger window")
     a = ap.parse_args()
     base = yaml.safe_load(Path(a.template).read_text(encoding="utf-8"))
     out = Path(a.write_dir).expanduser()
     out.mkdir(parents=True, exist_ok=True)
-    runs = make_runs(json.loads(Path(a.table).read_text(encoding="utf-8")), a.acbf, a.data_dir)
+    runs = make_runs(json.loads(Path(a.table).read_text(encoding="utf-8")), a.acbf, a.data_dir,
+                     list(RERUN) if a.rerun else THIN)
+    if a.rerun:
+        runs = [{**r, "npix": RERUN[r["label"][1:]]} for r in runs]
     for run in runs:
         p = make_params(base, run, a.run_dir)
         (out / f"params_{run['label']}.yaml").write_text(yaml.safe_dump(p, sort_keys=False, allow_unicode=True),

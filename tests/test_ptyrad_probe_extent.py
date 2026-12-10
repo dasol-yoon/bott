@@ -37,3 +37,15 @@ def test_a_reconstructed_probe_smaller_than_the_grid_is_padded_not_wrapped():
     a = pe.extent(small[None], DX, LAM, depth_A=500.0, tilt_mrad=(20.0, 0.0))
     b = pe.extent(pe.probe({"C10": -20.0}, 30.0, LAM, DX), DX, LAM, depth_A=500.0, tilt_mrad=(20.0, 0.0))
     assert a["centred_A"] == pytest.approx(b["centred_A"], rel=0.03)
+
+
+def test_core_ignores_a_background_that_fills_the_window():
+    p = pe.probe({"C10": -60.0}, 30.0, LAM, DX, n=384)[None]
+    rng = np.random.default_rng(0)
+    noise = rng.normal(size=p.shape) + 1j * rng.normal(size=p.shape)
+    noise *= np.sqrt(0.25 * (abs(p) ** 2).sum() / (abs(noise) ** 2).sum())
+    clean = pe.extent(p, DX, LAM, 490.0)["size_A"]
+    assert pe.extent(p + noise, DX, LAM, 490.0)["size_A"] > 1.5 * clean
+    core, bg = pe.core(p + noise, DX, LAM)
+    assert pe.extent(core, DX, LAM, 490.0)["size_A"] == pytest.approx(clean, rel=0.08)
+    assert bg == pytest.approx(0.2, abs=0.03)                     # 0.25 / 1.25
