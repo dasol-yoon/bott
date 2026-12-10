@@ -670,8 +670,12 @@ Branch `chl-dev-s10-ptyrad`. Datasets: 1744, 1758, 1804, 1806, 1807, 1808, 1810,
 | Iterations | 200 |
 | Object learning rate | 1e-3 (amplitude and phase; was 5e-4) |
 
-- Not specified, kept from round 8: probe lr 1e-4, position lr 5e-4, constraints, probe window from the fast-acbf probe
-  size. `scripts/survey/make_ptyrad_r8.py` takes only C10 from the fit and must be extended to the full aberrations.
+- Not specified, kept from round 8: probe lr 1e-4, position lr 5e-4, constraints. Params: `scripts/survey/make_ptyrad_r10.py`.
+- Window (user, 2026-12-10): simu_Npix 384 for all 20 first. Rule: the probe at the bottom slice should fill at most 70 %
+  of the window. The tilted propagator walks the probe sideways by depth x tan(tilt); on a simulated Si crystal 384 px
+  holds >= 99 % of the beam on 17 datasets, 98.6 % on 1819, 96.2 % on 1820, 92.1 % on 1818.
+- Second pass (user, 2026-12-10), after the 384 px runs: re-run the datasets whose window is too tight, and cut the object
+  depth where the reconstruction shows clear vacuum (a shorter box also shortens the walk).
 - Known limit: tcBF C10 is reliable to ~10 nm and ambiguous by +-50-110 A at 25 nm.
 - Frozen phonons stay opt-in (off by default) and are not used in round 10.
 - No EELS plan. The nine thick datasets are set aside.
