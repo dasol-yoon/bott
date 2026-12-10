@@ -36,6 +36,8 @@ def main():
     ap.add_argument("--max-angle", type=float, default=125.0)
     ap.add_argument("--extent", type=float, default=76.0)
     ap.add_argument("--radii", type=float, nargs="+", default=[30.0, 40.0, 50.0, 60.0, 62.5])
+    ap.add_argument("--det-mrad", type=float, default=0.9983, help="detector mrad/px of the square 128 x 128 detector")
+    ap.add_argument("--det-center", type=float, nargs=2, default=[62.7, 63.5], help="optic axis on it (row, col) px")
     ap.add_argument("--every", type=int, default=4, help="exit plane every n slices (memory: planes x canvas)")
     ap.add_argument("--cif", default=str(REPO / "data/si/Si_110.cif"))
     ap.add_argument("--out", required=True)
@@ -44,11 +46,13 @@ def main():
     t0 = time.time()
     r = simulate(a.cif, [tuple(t) for t in a.tilt], a.theta, a.radii, configs=a.configs, sigma_A=a.sigma,
                  seed=a.seed, t_max=a.t_max, sampling=a.sampling, extent=a.extent, max_angle=a.max_angle,
-                 pattern_every=10 ** 6, every_n_slices=a.every)
+                 pattern_every=1, every_n_slices=a.every, det_mrad_per_px=a.det_mrad,
+                 det_center=tuple(a.det_center))
     inc = r["total"][:, :, :1]                                     # plane 0: the incident probe, all of it
     F = (r["ibf"] / inc[..., None]).mean(0)                        # (tilts, planes, radii), averaged over configs
     F_cfg = r["ibf"] / inc[..., None]
-    np.savez_compressed(a.out, F=F, F_configs=F_cfg, thickness_A=r["thickness_A"], radii_mrad=r["radii_mrad"],
+    square = r["patterns"].sum((-2, -1), dtype=np.float64) / inc[0]   # whole square detector, corners included
+    np.savez_compressed(a.out, square=square, F=F, F_configs=F_cfg, thickness_A=r["thickness_A"], radii_mrad=r["radii_mrad"],
                         tilts_det=r["tilts_det"], total=(r["total"] / inc).mean(0),
                         meta=json.dumps(vars(a) | {"seconds": time.time() - t0}))
     t = r["thickness_A"]
