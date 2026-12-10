@@ -5,7 +5,7 @@
     probe      every fast-acbf aberration (C10, C12, C21, C23; fit.json of ptyrad_work preparation/acbf.py). The fitted
                C10 is at the mid-plane of the object box and PtyRAD v1's probe starts at the top of it:
                C10 = C10_mid - 250 A (PtyRAD v2: probe.init.reference_plane mid)
-    window     simu_Npix 384 for every dataset first (user, 2026-12-10). --rerun writes the second pass: the six datasets
+    window     simu_Npix 384 for every dataset first (user, 2026-12-10). --rerun writes the second pass: the nine datasets
                whose beam plus sideways walk at the bottom slice takes more than 70 % of it (RERUN; measured by
                scripts/analysis/ptyrad_probe_extent.py), everything else unchanged
     scan       central 64 x 64, batch 16 (256 updates per iteration), 200 iterations
@@ -26,7 +26,8 @@ THIN = ["1744", "1758", "1804", "1806", "1807", "1808", "1810", "1811", "1814", 
 NLAYER, DZ_A = 50, 10.0
 NITER, BATCH, SUBSCAN, OBJ_LR = 200, 16, 64, 1e-3
 NPIX = 384
-RERUN = {"1816": 512, "1817": 512, "1818": 576, "1819": 512, "1820": 512, "1822": 512}     # second pass
+# second pass
+RERUN = {"1816": 512, "1817": 512, "1818": 576, "1819": 512, "1820": 512, "1822": 512, "1846": 512, "1847": 512, "1848": 512}
 GPU_LOAD = 1.2e8          # batch x slices x px^2 that fits a 2g.20gb slice
 
 
