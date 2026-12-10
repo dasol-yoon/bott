@@ -626,14 +626,21 @@ evaluation is deferred to round 11. No PtyRAD runs.
   has static loss 1.3-2.0, and 1857 / 1858 run to any upper bound (1857 static to 2400 A: the loss falls monotonically
   to 1.60). Thickness profiles with 4 phonon configurations (sigma 0.076 A) at the static tilts
   (`scripts/synthetic/thickness_profile_phonons.py`): clear minima, loss 1.6-5x lower (1857 2.00 -> 0.40 at 1840 A).
-  Thin datasets (<= ~420 A): phonon thickness 3-9 % above static, loss 12-48 % lower. Most of round 7's
+  Thin datasets (<= ~420 A): phonon thickness 2-9 % above static, loss 5-32 % lower. Most of round 7's
   region-dependent loss is therefore the static model: with phonons the thick datasets reach 0.34-0.94 against 0.48-0.72
   for the thin ones; 1901, 1903 and 1908 stay at 0.79-0.93 (open).
 - **Thick datasets have two thickness branches** with phonons, ~650-820 A and ~1260-1850 A, often within 0.01-0.1 in
   loss. Per-branch phonon BO fits (thin [400, 1000] A, thick [1000, 2400] A; 4 configurations, tilt +-2 mrad,
   `session_20260909_r9_phonon_branch`) decide the branch per dataset; margins below ~0.03 are compared on the same
   configurations (`scripts/synthetic/phonon_branch_compare.py`), since configurations drawn for different t_max
-  differ by the configuration noise. Results: see the round-9 report.
+  differ by the configuration noise. **Results:** thick branch, clear, on 1857, 1858, 1859, 1905, 1907, 1908
+  (1394-1851 A, margins 0.08-0.46); thick, weak, on 1901 and 1903 (~1480 A against ~660 A; paired over 8 seeds x 2
+  shared configurations: -0.008 +- 0.004 and -0.011 +- 0.004, 2.1 and 2.8 sigma; PtyRAD to arbitrate); thin on 1910
+  (634 A, by 0.32). Best-branch loss 0.34-0.92 against static 1.3-2.0. The phonon fits move the tilt 0.1-1.5 mrad from
+  the static fit (1907, 1908 ~1.4-1.5), so the branch decision needs the tilt refitted per branch: a +-0.5 mrad tilt
+  grid picked the wrong branch for 1908.
+- **The I_BF range** (calibrated on static thicknesses) covers 400-1080 A on 1859-1910 and so excludes the thick
+  branch; recalibrate against phonon thicknesses (round 10).
 - **Memory:** 4 phonon configurations on the full canvas at 2400 A need ~27 GB (8 do not fit in 32 GB).
 
 ## Round 10 (planned, revised 2026-12-09): fine-tune the PtyRAD reconstructions (toward question 4)

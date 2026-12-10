@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOTT round 9: the round-8 initialisation in BOTT, the re-fit, and frozen phonons for thick datasets</title>
+<meta name="claude:search" content="Round-9 report on BOTT, a Bayesian-optimisation code fitting crystal tilt, thickness and in-plane rotation to PACBED patterns of a Si session. Covers the BF/DF tilt seed, I_BF thickness bounds and window rule inside BOTT, the re-fit of 29 datasets against round 7, a PACBED sensitivity study (tilt, thickness, aberrations), the detector blur in detector pixels, and frozen phonons with two thickness branches on thick datasets.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* Same type and colour as the round-6 refactor report: results first, then evidence, then the record.
+   COLOUR white ground, ink #14161a, deep teal #0b5d63 for structure, brick #b5361d for open problems
+   TYPE Libre Caslon Text for headings, Inter for text, JetBrains Mono for code
+   PICTURE the session grid of PACBEDs with their zone-axis centres, then the Laue schematic
+   LAYOUT one column, key figures in tiles, tables in scrollers */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6eaeb);--mute:light-dark(#555b61,#9aa5a8);--rule:light-dark(#d9dcdf,#2a3538);--teal:light-dark(#0b5d63,#5cc0c6);--brick:light-dark(#b5361d,#ff8a70);--panel:light-dark(#f4f6f6,#132024);--ok:light-dark(#2d6a2d,#8fd18f);--warn:light-dark(#9a6200,#f0b95a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.58 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:40px 0 18px;border-bottom:1px solid var(--rule)}
+h1{font:700 clamp(30px,4.4vw,44px)/1.08 "Libre Caslon Text",Georgia,serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font:700 27px/1.15 "Libre Caslon Text",Georgia,serif;letter-spacing:-.01em;margin:48px 0 10px;text-wrap:balance}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:26px 0 6px}
+p{margin:0 0 12px;max-width:76ch}
+.lede{font-size:18px;max-width:80ch}
+.meta{color:var(--mute);font-size:14px;margin-top:10px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px;white-space:nowrap;background:var(--bg)}
+nav a{color:var(--teal);text-decoration:none;flex:none}
+nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+code{font:13.5px/1.4 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere;background:var(--panel);padding:1px 4px;border-radius:3px}
+pre{overflow-x:auto;background:var(--panel);padding:12px 14px;border-radius:4px;font:13px/1.5 "JetBrains Mono",monospace;margin:8px 0 14px}
+pre code{background:none;padding:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:6px 0 16px}
+th{text-align:left;font-weight:600;border-bottom:1.5px solid var(--ink);padding:7px 8px;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:7px 8px;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.y{color:var(--ok);font-weight:600}
+.n{color:var(--brick);font-weight:600}
+.e{color:var(--warn);font-weight:600}
+.m{color:var(--mute)}
+figure{margin:18px 0 24px}
+figure img{width:100%;height:auto;display:block;background:#fff;border-radius:4px}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px;max-width:90ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:22px 0 8px}
+.kpi{background:var(--panel);border-radius:4px;padding:14px 16px}
+.kpi .k{font-size:13px;color:var(--mute)}
+.kpi .v{font:700 22px/1.2 "Libre Caslon Text",Georgia,serif;margin:4px 0}
+.kpi .s{font-size:13.5px;color:var(--mute)}
+.box{background:var(--panel);border-radius:4px;padding:14px 16px;margin:12px 0 18px}
+.box p:last-child{margin-bottom:0}
+ul.t,ol.t{padding-left:20px;margin:6px 0 12px}
+ul.t li,ol.t li{margin-bottom:7px;max-width:84ch}
+.acc{font-size:14.5px;border-left:3px solid var(--teal);padding:4px 0 4px 12px;margin:8px 0 16px;max-width:84ch}
+.open{border-left-color:var(--brick)}
+footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+table.br td{line-height:1.35}
+table.br td.r{white-space:nowrap}
+.basis{font-size:12.5px;color:var(--mute);margin-top:3px;max-width:30ch}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>BOTT round 9: the round-8 initialisation inside BOTT, the re-fit, and why the thick datasets need frozen phonons</h1>
+<div class="lede">
+<p>Round 9 puts the round-8 initialisation into BOTT, re-fits the 29 datasets of the 2026-09-09 Si session from the new starts, and studies how the PACBED responds to tilt, thickness and probe aberrations. It also follows the open cases from round 8.</p>
+<ul class="t">
+<li><b>The new starts work.</b> <code>bo.tilt_init: bfdf</code> seeds 19 datasets, screens candidates on 6 and falls back to the wide search on 4. Every dataset reproduces round 7's tilt within 0.67 mrad (24 of 28 within 0.25 mrad), and the thicknesses are identical except on 1857 and 1858. Seeded fits converge in a median of ~19 evaluations; screened fits in 15–33 against round 7's 39–80, but the screen itself costs 75–100 profile evaluations.</li>
+<li><b>Aberrations do not belong in BOTT.</b> The position-averaged PACBED of a periodic crystal is independent of C10, C12, C21 and C23 (loss change &lt; 10<sup>−8</sup> at 250 and 500 Å). They cannot explain the 1804–1808 offset.</li>
+<li><b>The static model fails on every thick dataset.</b> Every dataset after 18:55 (1857–1910) had a static loss of 1.3–2.0, and 1857 and 1858 have no static minimum below 2400 Å. With four frozen-phonon configurations, the loss falls 1.6–5× and clear minima appear. Most of round 7's region-dependent loss is this model error.</li>
+<li><b>Thick datasets then have two thickness branches</b>, near 650–820 Å and near 1260–1850 Å, often within a few hundredths in loss. Fitted per branch with phonons, 1857, 1858, 1859, 1905, 1907 and 1908 are clearly on the thick branch, and 1901 and 1903 lean thick on shared configurations; the thick-branch thicknesses are 1394–1851 Å, 1.3–3.5× the static values. 1910 is on the thin branch (634 Å). The phonon fits also move the tilt by 0.1–1.5 mrad from the static fit.</li>
+<li><b>Detector blur is a PSF in detector pixels</b> (decision R9-1): resample onto the detector grid, then blur. The window engine's coarser k-grid already blurs, so it applies only the remainder. Padding the window was tried, benchmarked worse and reverted. The window floor is now 192 px.</li>
+</ul>
+</div>
+<p class="meta">Report for review · 2026-12-09 · branch <code>chl-dev-s9-expfit</code> (from <code>chl-dev</code> = the round-8 tip; not merged) · source of truth: <code>docs/reports/2026-12-09-bott-round9-report/</code> on that branch · previous round: the round-8 report</p>
+</header>
+<nav class="scroll"><a href="#results">Results</a><a href="#core">Core questions</a><a href="#survey">Re-fit survey</a><a href="#phonons">Frozen phonons</a><a href="#branches">Thickness branches</a><a href="#sens">Sensitivity</a><a href="#psf">Detector blur</a><a href="#impl">Implementation</a><a href="#matrix">Compatibility</a><a href="#calls">Judgement calls</a><a href="#next">Rounds 10–11</a><a href="#open">Open questions</a></nav>
+
+<section id="results">
+<h2>Results at a glance</h2>
+<div class="kpis">
+<div class="kpi"><div class="k">Re-fit from the round-8 starts, 29 datasets</div><div class="v">tilt within 0.67 mrad of round 7</div><div class="s">24 of 28 within 0.25 mrad; thickness identical (±4 Å) except 1857 / 1858, which sit at the top of their I<sub>BF</sub> range</div></div>
+<div class="kpi"><div class="k">Evaluations to converge (0.25 mrad, 0.01 loss)</div><div class="v">seed ~19 · screen 15–33</div><div class="s">Round 7: 39–80 on the screened datasets. The screen adds 75–100 profile evaluations (45–60 min on a thick dataset). Wide fallback: 63–84 against 40–67</div></div>
+<div class="kpi"><div class="k">Aberrations in the averaged PACBED</div><div class="v">&lt; 10<sup>−8</sup> loss change</div><div class="s">C10 ±200 Å, C12 200 Å, C21 / C23 4000 Å at 250 and 500 Å. A 0.25 mrad tilt step: 0.0014–0.021. A single probe position: 380–620</div></div>
+<div class="kpi"><div class="k">Static → 4 phonon configurations, thick datasets</div><div class="v">loss 1.3–2.0 → 0.34–0.92</div><div class="s">Best branch, phonon BO fits. 1857: 2.00 with no minimum → 0.34 at 1851 Å. Thin datasets: thickness +2–9 %, loss −5–32 %</div></div>
+</div>
+</section>
+
+<section id="core">
+<h2>The four core questions: where round 9 leaves them</h2>
+<p>BOTT's purpose is a general optimisation method for parameter retrieval for downstream work; PtyRAD is the final experimental check.</p>
+<div class="scroll"><table>
+<thead><tr><th>Question</th><th>After round 9</th><th>Next</th></tr></thead>
+<tbody>
+<tr><td><b>1. How do we initialise BOTT from the experimental pattern?</b></td><td>Implemented in <code>bo</code>: <code>tilt_init: bfdf</code> (seed / screen / wide), <code>thickness_init: ibf</code>, <code>window_px: auto</code>, an exact full-canvas polish. On the session it reaches round 7's answers with fewer BO evaluations when seeded. Round 9 adds a third part to the initialisation: <b>the forward model</b>. Above ~500 Å the static model has no usable minimum, and BOTT must run with frozen phonons, profiling both thickness branches.</td><td>Round 10: phonons as the default above ~500 Å, the branch decision inside the fit, a coarse first pass for the screen.</td></tr>
+<tr><td><b>2. What value do we start from?</b></td><td>Recorded per dataset (<a href="#survey">survey table</a>): method, start tilt, I<sub>BF</sub> thickness and range, bounds. Start → BOTT: seed 0.09–3.35 mrad (1804–1808 at 2.5–3.4, the known offset), screen 0.57–3.83, wide 6–26. The I<sub>BF</sub> range missed 1857 and 1858 (and is calibrated against static thicknesses).</td><td>Recalibrate the I<sub>BF</sub> offset against phonon thicknesses.</td></tr>
+<tr><td><b>3. What does BOTT find, and how close was the start?</b></td><td>Thin datasets (≤ ~420 Å): the round-7 values; with phonons the thickness is 2–9 % higher. Thick datasets: new values with frozen phonons (<a href="#branches">branch table</a>). Fitted per branch with phonons, 1857, 1858, 1859, 1905, 1907 and 1908 are clearly on the thick branch, and 1901 and 1903 lean thick on shared configurations; the thick-branch thicknesses are 1394–1851 Å, 1.3–3.5× the static values. 1910 is on the thin branch (634 Å). The phonon fits also move the tilt by 0.1–1.5 mrad from the static fit.</td><td>Round 11: BOTT with phonons on simulated patterns of known tilt and thickness up to 2000 Å.</td></tr>
+<tr><td><b>4. Do the BOTT values give a good PtyRAD reconstruction, and if not, is it the values or PtyRAD?</b></td><td>Not addressed in round 9 (no PtyRAD runs). The new thick-dataset thicknesses (up to 1850 Å) change the PtyRAD depth by up to 2×. PtyRAD can also arbitrate the thickness branch where BOTT cannot.</td><td>Round 10 tunes PtyRAD at the round-9 values; round 11 arbitrates.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="survey">
+<h2>The re-fit from the new starts</h2>
+<p>Session <code>session_20260909_r9</code>, static model, 100 evaluations per dataset, all 29 finished (rc 0). The start is the round-8 rule, now <code>bo.tilt_init: bfdf</code>: BF dip and DF 2-fold agree to 3 mrad → bounds ±6 mrad around their mean; otherwise the candidates are screened by the windowed loss and the BO is seeded at the best; a screened loss above 2.0 → the wide ±50 mrad search. Thickness bounds come from I<sub>BF</sub> with the session offset.</p>
+<figure><img src="figures/r9_starts.png" alt="Four panels against dataset: (a) start-to-BOTT tilt distance coloured by init mode, (b) I_BF thickness range and estimates as grey bars and ticks with the BOTT thickness as dots, (c) tilt distance between round 9 and round 7, (d) thickness change from round 7."><figcaption>(a) How far BOTT moved from its start, by init mode; the grey line marks 3 mrad. (b) The I<sub>BF</sub> thickness range (grey bar) and estimate (tick) against the BOTT thickness. 1857 and 1858 end at the top of the range. (c, d) Round 9 against round 7: tilt distance and thickness change.</figcaption></figure>
+<ul class="t">
+<li>The seed is within 3.4 mrad of the result on all 19 seeded datasets; 1804–1808 carry the known 2.5–3.4 mrad offset between the zone-axis estimators and BOTT, which the sensitivity study now shows is not the probe aberrations.</li>
+<li>Seeded fits on 1814, 1857 and 1858 converge in 1–2 evaluations: the seed is already the optimum.</li>
+<li>The wide fallback needs more evaluations than round 7 (63–84 against 40–67) because it seeds the BO at the best screened candidate, which is by construction a bad one (screened loss &gt; 2). Seeding the wide search at the best point of its own grid is a round-10 item.</li>
+<li>A candidate screen on a thick dataset runs 45–60 minutes with no output; it now logs each candidate's loss and time.</li>
+<li>Rows in red loss: the thick datasets, where the static loss of 1.3–2.0 is the model failing (next section).</li>
+</ul>
+<div class="scroll"><table><thead><tr><th>dataset</th><th>start</th><th class=num>start tilt (y, x)</th><th class=num>I<sub>BF</sub> t / range (Å)</th><th class=num>BOTT tilt (y, x)</th><th class=num>θ (°)</th><th class=num>BOTT t (Å)</th><th class=num>loss</th><th class=num>start → BOTT (mrad)</th><th class=num>evals to converge r9 / r7</th><th class=num>Δ tilt vs r7 (mrad)</th><th class=num>Δ t vs r7 (Å)</th></tr></thead><tbody>
+<tr><td>1744</td><td>screen</td><td class="num">21.18, 3.99</td><td class="num">48/52/141 · 29–225</td><td class="num">17.40, 4.59</td><td class="num">94.46</td><td class="num">104</td><td class="num"><span>0.517</span></td><td class="num">3.83</td><td class="num">33 / 39</td><td class="num">0.67</td><td class="num">-4</td></tr>
+<tr><td>1758</td><td>seed</td><td class="num">0.55, 3.97</td><td class="num">143 · 86–228</td><td class="num">2.31, 4.92</td><td class="num">94.09</td><td class="num">219</td><td class="num"><span>0.600</span></td><td class="num">2.00</td><td class="num">23 / 20</td><td class="num">0.23</td><td class="num">-4</td></tr>
+<tr><td>1804</td><td>seed</td><td class="num">-2.66, 3.53</td><td class="num">283 · 170–452</td><td class="num">-6.01, 3.63</td><td class="num">93.91</td><td class="num">207</td><td class="num"><span>0.873</span></td><td class="num">3.35</td><td class="num">18 / 28</td><td class="num">0.12</td><td class="num">0</td></tr>
+<tr><td>1806</td><td>seed</td><td class="num">-3.13, 3.01</td><td class="num">246 · 148–393</td><td class="num">-6.10, 3.00</td><td class="num">93.86</td><td class="num">211</td><td class="num"><span>0.762</span></td><td class="num">2.96</td><td class="num">18 / 26</td><td class="num">0.25</td><td class="num">0</td></tr>
+<tr><td>1807</td><td>seed</td><td class="num">-3.60, 3.08</td><td class="num">270 · 162–431</td><td class="num">-6.08, 3.41</td><td class="num">93.91</td><td class="num">215</td><td class="num"><span>0.835</span></td><td class="num">2.50</td><td class="num">17 / 22</td><td class="num">0.10</td><td class="num">0</td></tr>
+<tr><td>1808</td><td>seed</td><td class="num">-3.24, 3.14</td><td class="num">310 · 186–496</td><td class="num">-6.24, 3.64</td><td class="num">93.95</td><td class="num">211</td><td class="num"><span>0.889</span></td><td class="num">3.04</td><td class="num">18 / 18</td><td class="num">0.16</td><td class="num">0</td></tr>
+<tr><td>1810</td><td>seed</td><td class="num">-8.03, 2.21</td><td class="num">256 · 154–410</td><td class="num">-9.09, 2.26</td><td class="num">94.06</td><td class="num">238</td><td class="num"><span>0.763</span></td><td class="num">1.06</td><td class="num">17 / 18</td><td class="num">0.11</td><td class="num">0</td></tr>
+<tr><td>1811</td><td>seed</td><td class="num">-9.97, 1.78</td><td class="num">250 · 150–400</td><td class="num">-10.73, 1.87</td><td class="num">94.01</td><td class="num">242</td><td class="num"><span>0.737</span></td><td class="num">0.77</td><td class="num">17 / 15</td><td class="num">0.13</td><td class="num">0</td></tr>
+<tr><td>1814</td><td>seed</td><td class="num">-15.17, 1.44</td><td class="num">256 · 154–410</td><td class="num">-14.99, 1.35</td><td class="num">93.90</td><td class="num">242</td><td class="num"><span>0.821</span></td><td class="num">0.20</td><td class="num">1 / 35</td><td class="num">0.08</td><td class="num">0</td></tr>
+<tr><td>1816</td><td>screen</td><td class="num">-24.13, 1.10</td><td class="num">289/668/279 · 168–1069</td><td class="num">-25.31, 0.46</td><td class="num">93.94</td><td class="num">253</td><td class="num"><span>0.794</span></td><td class="num">1.34</td><td class="num">15 / 40</td><td class="num">0.07</td><td class="num">0</td></tr>
+<tr><td>1817</td><td>screen</td><td class="num">-27.61, -0.17</td><td class="num">267/311/319 · 160–510</td><td class="num">-29.31, -0.52</td><td class="num">94.22</td><td class="num">227</td><td class="num"><span>0.706</span></td><td class="num">1.74</td><td class="num">23 / 44</td><td class="num">0.02</td><td class="num">0</td></tr>
+<tr><td>1818</td><td>wide</td><td class="num">-27.61, -0.71</td><td class="num">367/435/423 · 220–696</td><td class="num">-33.63, -1.65</td><td class="num">94.67</td><td class="num">334</td><td class="num"><span>0.712</span></td><td class="num">6.10</td><td class="num">81 / 67</td><td class="num">0.19</td><td class="num">0</td></tr>
+<tr><td>1819</td><td>screen</td><td class="num">-27.62, -1.82</td><td class="num">402/499 · 241–799</td><td class="num">-28.96, -1.23</td><td class="num">93.99</td><td class="num">376</td><td class="num"><span>0.754</span></td><td class="num">1.47</td><td class="num">19 / 75</td><td class="num">0.04</td><td class="num">0</td></tr>
+<tr><td>1820</td><td>screen</td><td class="num">-26.17, -1.40</td><td class="num">391/1023/449 · 235–1500</td><td class="num">-26.14, -0.83</td><td class="num">94.05</td><td class="num">388</td><td class="num"><span>0.736</span></td><td class="num">0.57</td><td class="num">25 / 80</td><td class="num">0.02</td><td class="num">0</td></tr>
+<tr><td>1822</td><td>screen</td><td class="num">-20.42, 0.74</td><td class="num">338/363 · 203–580</td><td class="num">-20.65, -0.03</td><td class="num">94.01</td><td class="num">396</td><td class="num"><span>0.804</span></td><td class="num">0.80</td><td class="num">26 / 64</td><td class="num">0.02</td><td class="num">0</td></tr>
+<tr><td>1835</td><td>seed</td><td class="num">-12.67, 1.27</td><td class="num">283 · 170–452</td><td class="num">-12.42, 1.71</td><td class="num">94.03</td><td class="num">357</td><td class="num"><span>0.681</span></td><td class="num">0.50</td><td class="num">23 / 45</td><td class="num">0.03</td><td class="num">0</td></tr>
+<tr><td>1837</td><td>seed</td><td class="num">-5.78, 2.94</td><td class="num">270 · 162–432</td><td class="num">-6.23, 2.82</td><td class="num">94.01</td><td class="num">349</td><td class="num"><span>0.762</span></td><td class="num">0.46</td><td class="num">19 / 22</td><td class="num">0.03</td><td class="num">0</td></tr>
+<tr><td>1846</td><td>wide</td><td class="num">-6.07, 20.44</td><td class="num">154/193/603/160 · 92–965</td><td class="num">15.08, 6.06</td><td class="num">94.72</td><td class="num">288</td><td class="num"><span>0.736</span></td><td class="num">25.58</td><td class="num">63 / 46</td><td class="num">0.39</td><td class="num">0</td></tr>
+<tr><td>1847</td><td>wide</td><td class="num">-6.61, 20.46</td><td class="num">150/189/600/158 · 90–960</td><td class="num">15.24, 5.80</td><td class="num">94.21</td><td class="num">269</td><td class="num"><span>0.772</span></td><td class="num">26.31</td><td class="num">84 / 41</td><td class="num">0.32</td><td class="num">4</td></tr>
+<tr><td>1848</td><td>wide</td><td class="num">21.35, -4.45</td><td class="num">154/195/166 · 92–312</td><td class="num">17.30, 5.97</td><td class="num">94.05</td><td class="num">234</td><td class="num"><span>0.709</span></td><td class="num">11.19</td><td class="num">84 / 40</td><td class="num">0.20</td><td class="num">0</td></tr>
+<tr><td>1857</td><td>seed</td><td class="num">1.65, 0.98</td><td class="num">839 · 503–1342</td><td class="num">1.43, 2.20</td><td class="num">94.47</td><td class="num">1340 <span class="n">edge</span></td><td class="num"><span class="n">2.000</span></td><td class="num">1.24</td><td class="num">2 / 24</td><td class="num">0.15</td><td class="num">342</td></tr>
+<tr><td>1858</td><td>seed</td><td class="num">4.49, 2.15</td><td class="num">721 · 433–1154</td><td class="num">4.51, 2.24</td><td class="num">94.21</td><td class="num">1152 <span class="n">edge</span></td><td class="num"><span class="n">1.676</span></td><td class="num">0.09</td><td class="num">1 / 22</td><td class="num">0.16</td><td class="num">415</td></tr>
+<tr><td>1859</td><td>seed</td><td class="num">8.96, 2.97</td><td class="num">674 · 404–1078</td><td class="num">8.82, 2.84</td><td class="num">94.13</td><td class="num">649</td><td class="num"><span class="n">1.541</span></td><td class="num">0.19</td><td class="num">23 / 26</td><td class="num">0.00</td><td class="num">0</td></tr>
+<tr><td>1901</td><td>seed</td><td class="num">10.79, 3.13</td><td class="num">647 · 388–1035</td><td class="num">10.42, 3.09</td><td class="num">94.10</td><td class="num">626</td><td class="num"><span class="n">1.484</span></td><td class="num">0.38</td><td class="num">25 / 33</td><td class="num">0.00</td><td class="num">0</td></tr>
+<tr><td>1903</td><td>seed</td><td class="num">10.79, 3.46</td><td class="num">648 · 389–1036</td><td class="num">10.54, 3.21</td><td class="num">94.10</td><td class="num">618</td><td class="num"><span class="n">1.525</span></td><td class="num">0.35</td><td class="num">23 / 30</td><td class="num">0.01</td><td class="num">0</td></tr>
+<tr><td>1905</td><td>seed</td><td class="num">4.30, 2.86</td><td class="num">555 · 333–888</td><td class="num">4.53, 3.24</td><td class="num">94.16</td><td class="num">572</td><td class="num"><span class="n">1.356</span></td><td class="num">0.44</td><td class="num">18 / 27</td><td class="num">0.03</td><td class="num">0</td></tr>
+<tr><td>1907</td><td>seed</td><td class="num">-2.98, 2.90</td><td class="num">513 · 308–821</td><td class="num">-3.74, 2.75</td><td class="num">94.02</td><td class="num">419</td><td class="num"><span class="n">1.437</span></td><td class="num">0.77</td><td class="num">21 / 20</td><td class="num">0.02</td><td class="num">0</td></tr>
+<tr><td>1908</td><td>seed</td><td class="num">-5.80, 2.62</td><td class="num">503 · 302–804</td><td class="num">-6.07, 2.36</td><td class="num">93.97</td><td class="num">403</td><td class="num"><span class="n">1.444</span></td><td class="num">0.37</td><td class="num">22 / 22</td><td class="num">0.03</td><td class="num">0</td></tr>
+<tr><td>1910</td><td>seed</td><td class="num">-10.90, 1.38</td><td class="num">535 · 321–856</td><td class="num">-10.50, 0.97</td><td class="num">94.01</td><td class="num">503</td><td class="num"><span class="n">1.291</span></td><td class="num">0.58</td><td class="num">19 / 26</td><td class="num">0.01</td><td class="num">0</td></tr>
+</tbody></table></div>
+<p class="m">Start tilt in mrad (detector frame); I<sub>BF</sub> t: estimate per candidate |tilt| · range searched; BOTT t: the exact-polish thickness; evaluations to converge: first evaluation within 0.25 mrad and 0.01 loss of the final best.</p>
+</section>
+
+<section id="phonons">
+<h2>Frozen phonons: the static model fails on the thick datasets</h2>
+<p>Every dataset acquired after 18:55 (1857–1910) has a static loss of 1.3–2.0, against 0.5–0.9 before. Round 7 left this as a region-dependent loss. Profiling thickness at the static BOTT tilt with four frozen-phonon configurations (Si, u<sub>rms</sub> 0.076 Å per axis, full canvas, <code>scripts/synthetic/thickness_profile_phonons.py</code>) shows that it is the model.</p>
+<figure><img src="figures/static_vs_phonon.png" alt="(a) 1857 loss against thickness: static falls monotonically to 1.60 at 2400 Å, phonon has a minimum 0.40 at 1840 Å. (b) Phonon thickness profiles of 1858, 1859, 1901 and 1905 with minima near 700 and 1450 Å. (c) Best loss per dataset, static and phonon. (d) Best thickness per dataset, static and phonon, with other phonon minima as rings."><figcaption>(a) 1857 at the static BOTT tilt: the static profile keeps falling to 2400 Å; with phonons it has a minimum of 0.40 at 1840 Å. (b) Phonon profiles of thick datasets: two minima. (c, d) Best loss and thickness per dataset at the static tilt; rings: a second phonon minimum within 0.1 of the best.</figcaption></figure>
+<ul class="t">
+<li><b>Thin datasets (≤ ~420 Å):</b> the phonon thickness is 2–9 % above the static one and the loss 5–32 % lower. The static fits are slightly thin, consistently.</li>
+<li><b>Thick datasets:</b> the loss falls 1.6–5× and every dataset gets a clear minimum. Static thickness on 1859–1910 lands at 400–650 Å; the phonon minimum is either near it (+20–290 Å) or on a second branch at 1260–1850 Å.</li>
+<li>This agrees with round 8's control (a static model fitted to a 998 Å phonon pattern found 979 Å): at ~1000 Å a static fit is still close. The experimental 1857 is near 1850 Å, where thermal diffuse scattering dominates the pattern and the static model has nothing to match.</li>
+<li>Memory: four configurations on the full canvas need ~27 GB at 2400 Å (eight do not fit in 32 GB). The 2g.20gb slices cannot run the thick datasets; the A100s and the local 32 GB GPUs can.</li>
+</ul>
+<div class="scroll"><table><thead><tr><th>dataset</th><th class=num>static t (Å)</th><th class=num>static loss</th><th class=num>phonon t (Å)</th><th class=num>phonon loss</th><th class=num>t change</th><th class=num>loss change</th><th class=num>other phonon minimum (t Å / loss)</th></tr></thead><tbody>
+<tr><td>1744</td><td class="num">104</td><td class="num">0.517</td><td class="num">111</td><td class="num">0.492</td><td class="num">+7 %</td><td class="num">−5 %</td><td class="num">–</td></tr>
+<tr><td>1758</td><td class="num">219</td><td class="num">0.600</td><td class="num">230</td><td class="num">0.482</td><td class="num">+5 %</td><td class="num">−20 %</td><td class="num">–</td></tr>
+<tr><td>1804</td><td class="num">207</td><td class="num">0.873</td><td class="num">215</td><td class="num">0.722</td><td class="num">+4 %</td><td class="num">−17 %</td><td class="num">–</td></tr>
+<tr><td>1806</td><td class="num">211</td><td class="num">0.762</td><td class="num">219</td><td class="num">0.623</td><td class="num">+4 %</td><td class="num">−18 %</td><td class="num">–</td></tr>
+<tr><td>1807</td><td class="num">215</td><td class="num">0.835</td><td class="num">234</td><td class="num">0.682</td><td class="num">+9 %</td><td class="num">−18 %</td><td class="num">–</td></tr>
+<tr><td>1808</td><td class="num">211</td><td class="num">0.889</td><td class="num">219</td><td class="num">0.731</td><td class="num">+4 %</td><td class="num">−18 %</td><td class="num">–</td></tr>
+<tr><td>1810</td><td class="num">238</td><td class="num">0.763</td><td class="num">250</td><td class="num">0.623</td><td class="num">+5 %</td><td class="num">−18 %</td><td class="num">–</td></tr>
+<tr><td>1811</td><td class="num">242</td><td class="num">0.737</td><td class="num">250</td><td class="num">0.611</td><td class="num">+3 %</td><td class="num">−17 %</td><td class="num">–</td></tr>
+<tr><td>1814</td><td class="num">242</td><td class="num">0.821</td><td class="num">250</td><td class="num">0.715</td><td class="num">+3 %</td><td class="num">−13 %</td><td class="num">–</td></tr>
+<tr><td>1816</td><td class="num">253</td><td class="num">0.794</td><td class="num">265</td><td class="num">0.658</td><td class="num">+5 %</td><td class="num">−17 %</td><td class="num">–</td></tr>
+<tr><td>1817</td><td class="num">227</td><td class="num">0.706</td><td class="num">242</td><td class="num">0.621</td><td class="num">+7 %</td><td class="num">−12 %</td><td class="num">–</td></tr>
+<tr><td>1818</td><td class="num">334</td><td class="num">0.712</td><td class="num">342</td><td class="num">0.620</td><td class="num">+2 %</td><td class="num">−13 %</td><td class="num">–</td></tr>
+<tr><td>1819</td><td class="num">376</td><td class="num">0.754</td><td class="num">396</td><td class="num">0.668</td><td class="num">+5 %</td><td class="num">−11 %</td><td class="num">–</td></tr>
+<tr><td>1820</td><td class="num">388</td><td class="num">0.736</td><td class="num">422</td><td class="num">0.605</td><td class="num">+9 %</td><td class="num">−18 %</td><td class="num">–</td></tr>
+<tr><td>1822</td><td class="num">396</td><td class="num">0.804</td><td class="num">419</td><td class="num">0.652</td><td class="num">+6 %</td><td class="num">−19 %</td><td class="num">–</td></tr>
+<tr><td>1835</td><td class="num">357</td><td class="num">0.681</td><td class="num">365</td><td class="num">0.507</td><td class="num">+2 %</td><td class="num">−25 %</td><td class="num">–</td></tr>
+<tr><td>1837</td><td class="num">349</td><td class="num">0.762</td><td class="num">357</td><td class="num">0.515</td><td class="num">+2 %</td><td class="num">−32 %</td><td class="num">–</td></tr>
+<tr><td>1846</td><td class="num">288</td><td class="num">0.736</td><td class="num">296</td><td class="num">0.609</td><td class="num">+3 %</td><td class="num">−17 %</td><td class="num">–</td></tr>
+<tr><td>1847</td><td class="num">269</td><td class="num">0.772</td><td class="num">280</td><td class="num">0.648</td><td class="num">+4 %</td><td class="num">−16 %</td><td class="num">–</td></tr>
+<tr><td>1848</td><td class="num">234</td><td class="num">0.709</td><td class="num">246</td><td class="num">0.633</td><td class="num">+5 %</td><td class="num">−11 %</td><td class="num">–</td></tr>
+<tr><td>1857</td><td class="num">1340</td><td class="num">2.000</td><td class="num">1840</td><td class="num">0.404</td><td class="num">+37 %</td><td class="num">−80 %</td><td class="num">–</td></tr>
+<tr><td>1858</td><td class="num">1152</td><td class="num">1.676</td><td class="num">1551</td><td class="num">0.474</td><td class="num">+35 %</td><td class="num">−72 %</td><td class="num">–</td></tr>
+<tr><td>1859</td><td class="num">649</td><td class="num">1.541</td><td class="num">1482</td><td class="num">0.771</td><td class="num">+128 %</td><td class="num">−50 %</td><td class="num">710 / 0.874</td></tr>
+<tr><td>1901</td><td class="num">626</td><td class="num">1.484</td><td class="num">657</td><td class="num">0.902</td><td class="num">+5 %</td><td class="num">−39 %</td><td class="num">1475 / 0.904</td></tr>
+<tr><td>1903</td><td class="num">618</td><td class="num">1.525</td><td class="num">637</td><td class="num">0.937</td><td class="num">+3 %</td><td class="num">−39 %</td><td class="num">1302 / 0.996; 1479 / 0.957</td></tr>
+<tr><td>1905</td><td class="num">572</td><td class="num">1.356</td><td class="num">1413</td><td class="num">0.647</td><td class="num">+147 %</td><td class="num">−52 %</td><td class="num">714 / 0.688</td></tr>
+<tr><td>1907</td><td class="num">419</td><td class="num">1.437</td><td class="num">1260</td><td class="num">0.760</td><td class="num">+201 %</td><td class="num">−47 %</td><td class="num">699 / 0.768</td></tr>
+<tr><td>1908</td><td class="num">403</td><td class="num">1.444</td><td class="num">691</td><td class="num">0.860</td><td class="num">+71 %</td><td class="num">−40 %</td><td class="num">–</td></tr>
+<tr><td>1910</td><td class="num">503</td><td class="num">1.291</td><td class="num">618</td><td class="num">0.778</td><td class="num">+23 %</td><td class="num">−40 %</td><td class="num">–</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="branches">
+<h2>Thick datasets: which thickness branch?</h2>
+<p>Each thick dataset was fitted twice with four phonon configurations (tilt ±2 mrad around the static tilt, θ ±1.5°, thickness profiled; <code>session_20260909_r9_phonon_branch</code>): once on the thin branch [400, 1000] Å and once on the thick branch [1000, 2400] Å (1901–1910 locally to 1900 Å, which holds every thick minimum). Configurations are drawn for a supercell as deep as t<sub>max</sub>, so two runs to different t<sub>max</sub> do not share displacements, and their losses differ by the configuration noise (0.007–0.027 with four configurations, from the sensitivity study). Where the two branches are within ~0.03, they are scored again on the same 16 configurations at their own tilts (<code>scripts/synthetic/phonon_branch_compare.py</code>).</p>
+<div class="scroll"><table class="br"><thead><tr><th>dataset</th><th class=r>static fit<br>tilt (y, x) · t</th><th class=r>thin branch<br>tilt · t · loss</th><th class=r>thick branch<br>tilt · t · loss</th><th class=r>same configurations<br>thin / thick loss (t)</th><th>branch (thick − thin)</th><th class=r>tilt shift vs static (mrad)</th></tr></thead><tbody>
+<tr><td>1857</td><td class="r">1.43, 2.20<br>1340</td><td class="r">tilt grid: 0.799<br>at the 1000 Å split</td><td class="r">1.17, 1.36<br>1851 · 0.343</td><td class="r">–</td><td><span class="y">thick</span> (−0.456)<div class="basis">no thin minimum (thin profile still falling at 1000 Å)</div></td><td class="r">0.87</td></tr>
+<tr><td>1858</td><td class="r">4.51, 2.24<br>1152</td><td class="r">tilt grid: 0.748<br>at the 1000 Å split</td><td class="r">4.14, 2.22<br>1551 · 0.447</td><td class="r">–</td><td><span class="y">thick</span> (−0.301)<div class="basis">no thin minimum (thin profile still falling at 1000 Å)</div></td><td class="r">0.36</td></tr>
+<tr><td>1859</td><td class="r">8.82, 2.84<br>649</td><td class="r">8.76, 2.86<br>722 · 0.871</td><td class="r">8.51, 2.83<br>1471 · 0.734</td><td class="r">–</td><td><span class="y">thick</span> (−0.136)<div class="basis">BO fits, margin above the configuration noise</div></td><td class="r">0.30</td></tr>
+<tr><td>1901</td><td class="r">10.42, 3.09<br>626</td><td class="r">10.37, 3.11<br>710 · 0.885</td><td class="r">10.21, 3.03<br>1479 · 0.878</td><td class="r">0.878 (661)<br>0.869 (1482)</td><td><span class="e">thick (weak)</span> (−0.009)<div class="basis">same 16 configurations; paired over 8 seeds: −0.008 ± 0.004 (2.1 σ), thick in 6 of 8</div></td><td class="r">0.22</td></tr>
+<tr><td>1903</td><td class="r">10.54, 3.21<br>618</td><td class="r">10.50, 3.19<br>657 · 0.931</td><td class="r">10.30, 3.14<br>1479 · 0.919</td><td class="r">0.922 (657)<br>0.910 (1486)</td><td><span class="e">thick (weak)</span> (−0.012)<div class="basis">same 16 configurations; paired over 8 seeds: −0.011 ± 0.004 (2.8 σ), thick in 7 of 8</div></td><td class="r">0.25</td></tr>
+<tr><td>1905</td><td class="r">4.53, 3.24<br>572</td><td class="r">4.32, 3.19<br>730 · 0.683</td><td class="r">3.69, 3.31<br>1429 · 0.565</td><td class="r">–</td><td><span class="y">thick</span> (−0.118)<div class="basis">BO fits, margin above the configuration noise</div></td><td class="r">0.84</td></tr>
+<tr><td>1907</td><td class="r">−3.74, 2.75<br>419</td><td class="r">−2.95, 2.47<br>818 · 0.704</td><td class="r">−2.34, 2.49<br>1394 · 0.518</td><td class="r">–</td><td><span class="y">thick</span> (−0.186)<div class="basis">BO fits, margin above the configuration noise</div></td><td class="r">1.42</td></tr>
+<tr><td>1908</td><td class="r">−6.07, 2.36<br>403</td><td class="r">−5.42, 2.26<br>710 · 0.785</td><td class="r">−4.62, 2.62<br>1417 · 0.702</td><td class="r">–</td><td><span class="y">thick</span> (−0.083)<div class="basis">BO fits, margin above the configuration noise</div></td><td class="r">1.47</td></tr>
+<tr><td>1910</td><td class="r">−10.50, 0.97<br>503</td><td class="r">−10.41, 0.95<br>634 · 0.778</td><td class="r">−10.07, 1.08<br>1479 · 1.098</td><td class="r">–</td><td><span class="y">thin</span> (+0.321)<div class="basis">BO fits, margin above the configuration noise</div></td><td class="r">0.09</td></tr>
+</tbody></table></div>
+<p class="m">Tilt in mrad; t in Å. Branch margin in brackets: thick − thin loss (negative favours thick). 1857 and 1858 had no thin minimum in a ±0.5 mrad tilt grid: the thin profile is still falling at the 1000 Å split.</p>
+<div class="box"><p><b>Reading.</b> Where the margin is clear, the thick branch wins on every dataset but 1910. The thick datasets of this session are therefore mostly ~1400–1850 Å: not the 400–650 Å the static model gave on 1859–1910 (nor its 1150–1340 Å on 1857 and 1858, which sat at the range edge), and not the 650–820 Å of the phonon thin branch. Three things follow. (1) The tilt moves with the model: up to 1.5 mrad (1907, 1908) between the static and the phonon fit. A ±0.5 mrad phonon tilt grid around the static tilt therefore picked the wrong branch for 1908 (thin, by 0.02), and the BO fit per branch reversed it (thick, by 0.08). The branch decision needs the tilt refitted on each branch. (2) On 1901 and 1903 the margin is ~1 % of the loss (0.008–0.011), smaller than what remains unexplained in their loss (0.87–0.91). BOTT leans thick but cannot settle it. PtyRAD can: a reconstruction depth of ~660 Å against ~1480 Å is a 2× difference. (3) 1910 is clearly thin (634 Å) between thick neighbours; whether it is a different region is a question for the acquisition record.</p></div>
+</section>
+
+<section id="sens">
+<h2>PACBED sensitivity: tilt, thickness and the probe aberrations</h2>
+<p>Exact engine, Si [110], 1758 geometry, patterns at 250 and 500 Å perturbed one parameter at a time; the loss is BOTT's pixel loss against the unperturbed pattern (<code>scripts/synthetic/pacbed_sensitivity.py</code>).</p>
+<figure><img src="figures/sens_loss_curves.png" alt="Four panels of loss against perturbation: tilt y and tilt x up to 2 mrad, thickness up to 50 Å, and the aberrations on a log axis where static losses are zero and phonon losses are 0.007 to 0.027."><figcaption>Loss against each perturbation, 250 Å (blue) and 500 Å (orange). Right: the largest loss over each aberration scan; filled, static (all &lt; 10<sup>−8</sup>, drawn at 0); hollow, four phonon configurations; dotted, a 0.25 mrad tilt step.</figcaption></figure>
+<ul class="t">
+<li><b>Aberrations.</b> PACBED(k) = Σ<sub>g</sub> |A(k−g)|² |T<sub>g</sub>(k−g)|²: averaged over the unit cell, the cross terms between beams cancel and the aperture function's phase drops out. C10 ±200 Å, C12 200 Å, C21 and C23 up to 4000 Å change the loss by &lt; 10<sup>−8</sup>. A single probe position (the control) changes by 380–620. With frozen phonons each configuration breaks the unit-cell periodicity, leaving 0.007–0.027 with 4 configurations and 4.0–5.2× less with 16: averaging noise falling as 1/n, not a signal. Aberrations stay out of the BO, and they cannot cause the 1804–1808 offset.</li>
+<li><b>Tilt.</b> tilt_x is ~2.5× more sensitive than tilt_y at both thicknesses; at 500 Å a 1 mrad error costs 5.6–6.8× more loss than at 250 Å.</li>
+<li><b>Thickness.</b> ±10 Å costs 0.006 at 250 Å and 0.002 at 500 Å.</li>
+</ul>
+<figure><img src="figures/sens_coupling.png" alt="Rows for 250 and 500 Å: loss over a tilt offset grid with thickness profiled, the best thickness minus the true one over the grid, and the loss over tilt y and thickness with the best-thickness ridge."><figcaption>Tilt–thickness coupling, thickness profiled at each tilt offset. Left: best loss; middle: best thickness − true; right: the loss over tilt_y × thickness and the best-thickness ridge.</figcaption></figure>
+<p>A 2 mrad tilt error shifts the best thickness by at most 18 Å at 250 Å, but by up to −160 Å at 500 Å. On thick crystals a wrong tilt shows up as a wrong thickness: tilt and thickness must be fitted together, as BOTT does.</p>
+</section>
+
+<section id="psf">
+<h2>Detector blur in detector pixels (decision R9-1)</h2>
+<p>The detector PSF lives on the detector, so the simulated pattern is resampled onto the detector grid first and blurred there, with σ in detector pixels (the crop does not rebin). BOTT fits σ against the experimental vacuum. A window engine samples k more coarsely than the detector, and resampling from that grid already blurs, so the fitted σ shrinks as the window shrinks.</p>
+<figure><img src="figures/detector_psf.png" alt="Left: fitted sigma falls from 0.68 px at the full canvas to 0.46 px at a 128 px window, and the implied window blur rises to 0.5 px. Middle: window model error against the full canvas for three treatments; the window's own sigma is lowest. Right: cost per stack; zero-padded detection is 2.6 to 7 times slower."><figcaption>1758 at 219 Å. Left: σ fitted per window against the simulation k-step; σ<sub>window</sub> = √(σ<sub>det</sub>² − σ²). Middle: model error of each window against the full canvas for three treatments. Right: cost per thickness stack.</figcaption></figure>
+<ul class="t">
+<li><code>sigma_detector</code> = the full-canvas fit (0.68 px on 1758), the PSF itself; <code>sigma_window</code> = the window engine's own k-blur, ≈ 0.35 × its k-step in detector px. Each run's meta records both, and the CLI prints them.</li>
+<li>Rejected: zero-padding the window exit waves to reach the detector sampling. The window wave is periodic, so padding adds edge ringing: worse fits at every window (128 px 0.45 → 5.9, 192 px 0.13 → 0.31) and 2.6–7× slower. Reverted (0d31488).</li>
+<li>Rejected: one σ<sub>det</sub> on every engine. 15–20 % more model error, and the tilt fit biased by −0.50 / −0.25 mrad at 128 / 192 px.</li>
+<li><b>Window floor 192 px.</b> A 128 px window (12.8 Å) cuts the vacuum probe's tails as well: model error 0.37 against 0.11 at 192 px.</li>
+</ul>
+</section>
+
+<section id="impl">
+<h2>Implementation</h2>
+<ul class="t">
+<li><code>bott/initial_guess.py</code>: I<sub>BF</sub> thickness inversion on shipped frozen-phonon curves; <code>window_px</code> (64 px steps of 0.75 t<sub>max</sub>, floor 192); the BF/DF seed decision; the candidate screen (logs each candidate).</li>
+<li><code>bott/pipeline.py</code>: <code>bo.tilt_init: bfdf</code>, <code>bo.thickness_init: ibf</code>, <code>simulation.window_px: auto</code>, <code>bo.polish_exact</code>; the run meta records the starts and both blur terms. Round-7 behaviour stays the default.</li>
+<li><code>bott/forward.py</code>: <code>sigma_detector</code>, <code>sigma_window</code>.</li>
+<li>Scripts: <code>survey/round9_table.py</code>, <code>synthetic/pacbed_sensitivity.py</code>, <code>synthetic/bench_detect_pad.py</code>, <code>synthetic/thickness_profile_phonons.py</code>, <code>synthetic/phonon_tilt_grid.py</code>, <code>synthetic/phonon_branch_compare.py</code>; figures <code>analysis/plot_round9_starts.py</code>, <code>sensitivity_figs.py</code>, <code>plot_detector_psf.py</code>, <code>plot_static_vs_phonon.py</code>.</li>
+<li>Tests: <code>tests/test_detector_psf.py</code> (σ<sub>det</sub> is the full-canvas fit for windows 192, 256 and none; σ<sub>applied</sub>² + σ<sub>window</sub>² = σ<sub>det</sub>²), <code>tests/test_initial_guess.py</code> (window floor). Full suite on the final code: 100 passed, 1 xfailed (fast); 35 passed (slow).</li>
+</ul>
+</section>
+
+<section id="matrix">
+<h2>Compatibility matrix</h2>
+<div class="scroll"><table>
+<thead><tr><th>Feature / setting</th><th>thin (≤ ~420 Å)</th><th>thick (&gt; ~500 Å)</th><th>window engine</th><th>2g.20gb slice (20 GB)</th><th>32 GB / A100</th></tr></thead>
+<tbody>
+<tr><td><code>tilt_init: bfdf</code> seed</td><td class="y">fires on 10, right</td><td class="y">fires on all 9, right</td><td class="m">n/a</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>candidate screen</td><td class="y">6 datasets, right</td><td class="e">45–60 min silent (now logged)</td><td class="y">uses it</td><td class="y">thin</td><td class="y">yes</td></tr>
+<tr><td>wide fallback</td><td class="e">finds it; 63–84 evaluations</td><td class="m">not triggered</td><td class="y">uses it</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td><code>thickness_init: ibf</code></td><td class="y">range holds the optimum</td><td class="n">misses 1857 / 1858; calibrated on static thicknesses</td><td class="m">n/a</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td><code>window_px: auto</code> (floor 192)</td><td class="y">yes (192–640 px; full canvas where t<sub>max</sub> needs more)</td><td class="e">640–704 px, or the whole canvas (1857–1903)</td><td class="m">—</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>detector blur σ<sub>det</sub> / σ<sub>window</sub></td><td class="y">yes</td><td class="y">yes</td><td class="y">own fit (R9-1)</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>static model</td><td class="y">fits (phonon t 2–9 % higher)</td><td class="n">no usable minimum, loss 1.3–2.0</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>frozen phonons, 4 configurations</td><td class="y">loss 5–32 % lower</td><td class="y">required; two branches</td><td class="e">untested in round 9</td><td class="n">out of memory above ~1000 Å (full canvas)</td><td class="y">to 2400 Å (~27 GB)</td></tr>
+<tr><td>frozen phonons, 8 configurations</td><td class="y">yes</td><td class="n">out of memory at 2400 Å</td><td class="e">untested</td><td class="n">no</td><td class="e">A100 80 GB only</td></tr>
+<tr><td>aberrations as BO parameters</td><td colspan="5" class="m">not needed: the averaged PACBED does not depend on them (&lt; 10<sup>−8</sup>)</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="calls">
+<h2>Judgement calls</h2>
+<ul class="t">
+<li><b>R9-1, detector blur:</b> resample, then blur in detector px; the window engine fits its own σ. Evidence: the PSF figure (model error and cost per treatment).</li>
+<li><b>Window floor 192 px</b> (was 128): 128 px cuts the vacuum probe; the model error drops 3.4× at 192 px for 2.4× the cost of 128 px, still 9× faster than the full canvas.</li>
+<li><b>Aberrations stay out of the BO:</b> they leave the averaged PACBED unchanged to 10<sup>−8</sup>.</li>
+<li><b>Four phonon configurations</b> for the thick datasets: eight do not fit in 32 GB at 2400 Å; the noise of four (≤ 0.03) is far below the static-to-phonon change (≥ 0.5) but not below some branch margins, which are therefore re-scored on shared configurations.</li>
+<li><b>Branch ranges</b> [400, 1000] and [1000, 2400] Å, split at the loss maximum between the two minima seen in every thick profile; 1901–1910 run locally to 1900 Å (one thick run went out of memory at 2400 Å next to another job; every thick minimum is ≤ 1480 Å).</li>
+</ul>
+</section>
+
+<section id="next">
+<h2>Rounds 10–11 (revised)</h2>
+<ul class="t">
+<li><b>Round 10, BOTT carry-overs:</b> frozen phonons by default above ~500 Å with a memory-aware configuration count; the branch decision inside the fit (both branches profiled on shared configurations); a coarse first pass for the candidate screen; the wide fallback seeded at its own best grid point; the I<sub>BF</sub> offset recalibrated against phonon thicknesses.</li>
+<li><b>Round 10, PtyRAD</b> (unchanged): tune on the validation subset at the round-9 values; the thick datasets now need depths to ~2000 Å on the thick branch.</li>
+<li><b>Round 11:</b> BOTT with phonons on simulated patterns of known tilt and thickness (to 2000 Å), including both-branch cases; question 4 by reconstructing at the BOTT values and at perturbed ones; PtyRAD as the arbiter of open branches.</li>
+</ul>
+</section>
+
+<section id="open">
+<h2>Open questions and blockers</h2>
+<ul class="t">
+<li><b>1901 and 1903:</b> thick branch at 2.1σ and 2.8σ (paired, 16 shared configurations). More configurations narrow the noise but not the unexplained part of the loss; PtyRAD's depth profile (~660 against ~1480 Å) is the better arbiter (round 11).</li>
+<li><b>1910</b> is on the thin branch (634 Å) between thick neighbours (1907, 1908 at ~1400 Å): a different region, or a thin-branch fit to the wrong feature? The acquisition positions would tell.</li>
+<li><b>The I<sub>BF</sub> thickness range</b> is calibrated on static thicknesses and covers 400–1080 Å on 1859–1910, so it excludes the thick branch the phonon fits now prefer. It must be recalibrated against phonon thicknesses before it bounds the BO on thick datasets.</li>
+<li>1901 and 1903 stay at loss 0.87–0.91 with phonons on either branch, against 0.34–0.78 for the other thick datasets and 0.48–0.72 for the thin ones. Something is still missing for them (phonon amplitude, amorphous surface layers, or detector effects at large scattering).</li>
+<li>The 1804–1808 offset (2.5–3.4 mrad between the zone-axis estimators and BOTT) remains unexplained; aberrations are ruled out.</li>
+<li>The thin datasets were not re-fitted in tilt with phonons; the thickness profile at the static tilt moves by 2–9 %, and the tilt shift is expected to be small (the thin datasets' phonon thickness changes little; on the thick datasets the tilt moved 0.1–1.5 mrad).</li>
+<li>Nothing blocks round 10.</li>
+</ul>
+</section>
+
+<footer>BOTT round 9 · 2026-12-09 · repo copy authoritative: <code>docs/reports/2026-12-09-bott-round9-report/index.html</code> on <code>chl-dev-s9-expfit</code> · figures from <code>scripts/analysis/plot_round9_starts.py</code>, <code>plot_static_vs_phonon.py</code>, <code>sensitivity_figs.py</code>, <code>plot_detector_psf.py</code></footer>
+</div>
+</body>
+</html>
