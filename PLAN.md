@@ -701,6 +701,10 @@ To be planned after the round-10 results (user, 2026-12-09).
 
 ## Backlog (not scheduled)
 
+- [ ] **TODO (user, 2026-12-10): how much quality does tilt cost in the perfect case?** Simulate Si [110] 4D-STEM patterns
+  with quanpty at several known tilts, and reconstruct each with PtyRAD at its true tilt with 1 nm slices. Compare
+  against zero tilt to see how much degradation to expect from the shear inside a slice alone. Suggested: tilts of 0 to
+  35 mrad (the range of the 20 thin datasets), the experiment's scan, probe and detector, no noise.
 - BOTT: the thickness-branch decision inside the fit; a test fit with an amorphous surface layer; a coarse first pass
   for the candidate screen; the wide fallback seeded at its best grid point; I_BF recalibrated on phonon thicknesses.
 - BOTT on simulated patterns of known tilt and thickness (success rate, error, evaluations to converge).
