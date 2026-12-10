@@ -639,6 +639,15 @@ evaluation is deferred to round 11. No PtyRAD runs.
   (634 A, by 0.32). Best-branch loss 0.34-0.92 against static 1.3-2.0. The phonon fits move the tilt 0.1-1.5 mrad from
   the static fit (1907, 1908 ~1.4-1.5), so the branch decision needs the tilt refitted per branch: a +-0.5 mrad tilt
   grid picked the wrong branch for 1908.
+- **Scattered intensity contradicts the thick branch** (user suggestion, 2026-12-09). Fraction of the beam in
+  40-60 mrad, measured against the drift-corrected vacuum, against phonon simulation at each dataset's tilt (sampling
+  0.068 A, anti-aliasing cutoff 95 mrad > detector edge 62.5 mrad; `scripts/analysis/transmitted_fraction.py`,
+  `scripts/synthetic/transmitted_fraction_curves.py`, `transmitted_fraction_compare.py`). Thin datasets: measured =
+  0.0083 + 0.934 x simulated (residual 0.0006), thickness to 26 A rms leave-one-out. Thick datasets: 450-770 A (1859,
+  1901, 1903 within 40 A of the thin branch; 1905-1908 at 455-484 A, thinner than any pattern-fit minimum); the
+  thick branch would need slope 0.34-0.47, excluded. Hypothesis: the model lacks diffuse intensity (the 0.0083),
+  which the pattern fit can only supply through thickness, biasing it to the thick branch. F(R) itself is unusable
+  (offset neither constant across datasets nor across radii).
 - **The I_BF range** (calibrated on static thicknesses) covers 300-1080 A on 1859-1910 and so excludes the thick
   branch; recalibrate against phonon thicknesses (round 10).
 - **Memory:** 4 phonon configurations on the full canvas at 2400 A need ~27 GB (8 do not fit in 32 GB).
@@ -649,7 +658,8 @@ Goal (user, 2026-12-09): reconstructions good enough to gauge BOTT accuracy late
 
 0. **Carried from round 9 (BOTT):** frozen phonons as the default model for thick datasets (t > ~500 A) with a
    memory-aware configuration count; the thickness-branch decision built into the fit (both branches profiled on the
-   same configurations); a coarse first pass for the candidate screen (45-60 min on a thick dataset); the wide
+   same configurations) and the diffuse-intensity term the scattered-intensity check calls for (test: does the thick
+   branch survive it?); a coarse first pass for the candidate screen (45-60 min on a thick dataset); the wide
    fallback seeded at the best wide-grid point, not the best candidate.
 
 1. **Tune PtyRAD** on the validation subset: batch 16 on the 64 x 64 sub-scan (256 updates per iteration; or the

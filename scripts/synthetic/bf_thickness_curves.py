@@ -41,23 +41,23 @@ def default_tilts():
     return [(d, float(m), round(float(ty), 4), round(float(tx), 4)) for d, m, ty, tx in out]
 
 
-def sim_config(cif, t_max, sampling, extent, step, device):
+def sim_config(cif, t_max, sampling, extent, step, device, every_n_slices=1):
     from bott.config import DEFAULTS, deep_merge
     return deep_merge(DEFAULTS, {
         "specimen": {"cif": str(cif), "extent_A": [extent, extent]},
         "simulation": {"energy_eV": 300e3, "semiangle_mrad": 30.0, "lateral_sampling_A": sampling,
                        "grid": "commensurate", "scan": {"mode": "unit_cells", "cells": [1, 1], "step_A": step},
-                       "thickness": {"max_A": t_max, "every_n_slices": 1}, "device": device, "engine": "cupy"}})
+                       "thickness": {"max_A": t_max, "every_n_slices": every_n_slices}, "device": device, "engine": "cupy"}})
 
 
 def simulate(cif, tilts_det, theta_deg, radii_mrad, configs=(None,), sigma_A=0.1, seed=42, t_max=1200.0,
              sampling=0.068, extent=76.0, max_angle=95.0, device="gpu", step=0.3, det_shape=(128, 128),
-             det_mrad_per_px=1.0224, det_center=(64.0, 64.0), pattern_every=5, log=print):
+             det_mrad_per_px=1.0224, det_center=(64.0, 64.0), pattern_every=5, every_n_slices=1, log=print):
     """Curves for every (configuration, tilt). Returns a dict of numpy arrays (see module docstring)."""
     from bott.conventions import detector_to_crystal_tilt
     from bott.detector import Detector
     from bott.simulation import Simulator
-    cfg = sim_config(cif, t_max, sampling, extent, step, device)
+    cfg = sim_config(cif, t_max, sampling, extent, step, device, every_n_slices)
     sim = Simulator(cfg, max_angle)
     det = Detector(det_shape, det_mrad_per_px, det_center, oversample=4)
     base = sim.atoms()
