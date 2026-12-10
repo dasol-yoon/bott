@@ -639,7 +639,7 @@ evaluation is deferred to round 11. No PtyRAD runs.
   (634 A, by 0.32). Best-branch loss 0.34-0.92 against static 1.3-2.0. The phonon fits move the tilt 0.1-1.5 mrad from
   the static fit (1907, 1908 ~1.4-1.5), so the branch decision needs the tilt refitted per branch: a +-0.5 mrad tilt
   grid picked the wrong branch for 1908.
-- **The I_BF range** (calibrated on static thicknesses) covers 400-1080 A on 1859-1910 and so excludes the thick
+- **The I_BF range** (calibrated on static thicknesses) covers 300-1080 A on 1859-1910 and so excludes the thick
   branch; recalibrate against phonon thicknesses (round 10).
 - **Memory:** 4 phonon configurations on the full canvas at 2400 A need ~27 GB (8 do not fit in 32 GB).
 
