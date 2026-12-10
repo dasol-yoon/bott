@@ -22,7 +22,7 @@ All notable changes to this project will be documented in this file.
 - Beam-intensity thickness check: `scripts/synthetic/pacbed_stack.py` (uncropped PACBEDs against thickness),
   `transmitted_fraction_curves.py`; `scripts/analysis/transmitted_fraction.py`, `transmitted_fraction_compare.py`,
   `plot_transmitted_fraction.py`, `plot_square_fraction.py`. `bf_thickness_curves.py` gains `every_n_slices`.
-- PLAN.md: round-9 findings; round-10 BOTT carry-overs (phonons for thick datasets, branch decision, screen cost).
+- PLAN.md: round-9 findings; round 10 = PtyRAD on the 20 thin datasets; round 11 not planned yet; the rest in a backlog.
 - Report: `docs/reports/2026-12-09-bott-round9-report/`.
 
 ## 2026.12.09 round 8 (branch chl-dev-s8-init): initial guesses and efficient settings
