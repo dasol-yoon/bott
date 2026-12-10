@@ -676,6 +676,21 @@ Branch `chl-dev-s10-ptyrad`. Datasets: 1744, 1758, 1804, 1806, 1807, 1808, 1810,
   holds >= 99 % of the beam on 17 datasets, 98.6 % on 1819, 96.2 % on 1820, 92.1 % on 1818.
 - Second pass (user, 2026-12-10), after the 384 px runs: re-run the datasets whose window is too tight, and cut the object
   depth where the reconstruction shows clear vacuum (a shorter box also shortens the walk).
+- Second pass as run: 1816, 1817, 1819, 1820, 1822, 1846, 1847, 1848 at 512 px, 1818 at 576 px (50 nm box kept). No further
+  runs (user, 2026-12-10).
+- **For the report (user, 2026-12-10):**
+  - The tilt correction only removes the shift between slices. Within a slice the columns still shear by dz x tan(tilt):
+    0.10 A at 10 mrad and 0.34 A at 34 mrad for 10 A slices (pixel 0.15 A). Tilts above ~10 mrad (13 of the 20) need finer
+    slices for a better reconstruction.
+  - Some boxes may be too short, or the object needs shifting: on 1820 and 1822 the columns reach the top surface (~25 % of
+    the peak there) while the bottom ~100 A is empty.
+  - How obj_z_recenter fires (checked): once per iteration from 50, no end; shift = half the distance from the box centre to
+    the centre of mass of the brightest 5 % of voxels, at most 1 slice. On 1820 and 1822 that centre is already mid-box,
+    so it does nothing and the columns stay at the top; they were there before it started. Elsewhere it mainly moved
+    1804, 1816, 1817, 1818, 1819.
+  - It moves the probe back with an untilted propagator, so at a tilt each shift also displaces the probe sideways by
+    shift x tan(tilt): a 1-slice shift changes the patterns by 16-17 % at 21-29 mrad, 4-5 % with the tilt included
+    (`scripts/analysis/ptyrad_z_recenter_check.py`). This is the loss jump at iteration 50 on 1816-1819 (3-6 %).
 - Known limit: tcBF C10 is reliable to ~10 nm and ambiguous by +-50-110 A at 25 nm.
 - Frozen phonons stay opt-in (off by default) and are not used in round 10.
 - No EELS plan. The nine thick datasets are set aside.
