@@ -97,11 +97,11 @@ def main():
         mid, tb = 0.5 * (row["top_A"] + row["bottom_A"]), row["bott_thickness_A"]
         a1.plot([0.975 * w] * 2, [mid - tb / 2, mid + tb / 2], color=BOTT_C, lw=4, solid_capstyle="butt")
         a1.set_xticks([])
-        a1.set_yticks([0, 250, 500] if box == 500 else [0, box])
+        a1.set_yticks([0, box / 2, box])
         a1.tick_params(labelsize=7)
-        if j:
+        if j and box == rows[k - j][0]["box_A"]:                # its own labels if the box differs from the row's first
             a1.set_yticklabels([])
-        else:
+        elif not j:
             a1.set_ylabel("depth (Å)", fontsize=8)
         for x in (a0, a1):
             for s in x.spines.values():

@@ -4,9 +4,13 @@ Depth profile: each slice's projection onto the lateral pattern of the crystal. 
 slices, so a slice never matches its own noise; the noise of an empty slice averages out and its projection is ~0.
 (The standard deviation per slice, rounds 7-8, keeps the noise: empty slices reach half the peak, and its half
 maximum spans the whole box.)
-    thickness   FWHM of that profile, with the half-maximum crossings interpolated between slices
-    contained   the profile falls below half maximum at least MARGIN slices from the top and the bottom
-    lean        lateral shift of each slice inside the FWHM against the middle one, from the phases of the crystal's
+    thickness   between the crossings of half the crystal's typical brightness: the median of the profile between the
+                crossings, found by iteration (edges). For an evenly bright crystal that is the FWHM. Where the bottom
+                is 2-4 times brighter than the top, as in most of round 10, half of the peak cuts real crystal off the
+                faint end: on simulated slabs of 20 and 38 nm it reads up to 46 % thin, this within -6/+9 %.
+    thickness_halfpeak  the plain FWHM, for comparison
+    contained   the profile falls below that level at least MARGIN slices from the top and the bottom
+    lean        lateral shift of each slice inside the FWHM (the bright part) against the middle one, from the phases of the crystal's
                 strongest reflections (lattice_shifts), Theil-Sen slope over depth (mep_reference.lean_tilt). It is
                 the residual after the fixed BOTT tilt, (y, x) in mrad. lean_spread: half the difference between the
                 slopes of the upper and lower halves (a bent column has no single lean).
@@ -45,19 +49,31 @@ def depth_profile(obj):
     return g / g.max()
 
 
-def fwhm(p, dz):
-    """(top, bottom) depth of the half-maximum crossings around the peak, in A; None where the profile never falls."""
+def fwhm(p, dz, level=0.5):
+    """(top, bottom) depth where p crosses level on each side of its peak, in A; None where it never falls that far."""
     k = int(np.argmax(p))
     top = bot = None
     for i in range(k, 0, -1):
-        if p[i - 1] < 0.5 <= p[i]:
-            top = (i - 1 + (0.5 - p[i - 1]) / (p[i] - p[i - 1]) + 0.5) * dz
+        if p[i - 1] < level <= p[i]:
+            top = (i - 1 + (level - p[i - 1]) / (p[i] - p[i - 1]) + 0.5) * dz
             break
     for i in range(k, len(p) - 1):
-        if p[i + 1] < 0.5 <= p[i]:
-            bot = (i + (p[i] - 0.5) / (p[i] - p[i + 1]) + 0.5) * dz
+        if p[i + 1] < level <= p[i]:
+            bot = (i + (p[i] - level) / (p[i] - p[i + 1]) + 0.5) * dz
             break
     return top, bot
+
+
+def edges(p, dz, n_iter=60):
+    """(top, bottom) where p crosses half its median between the two, iterated from the FWHM; None as in fwhm."""
+    z, level = (np.arange(len(p)) + 0.5) * dz, 0.5
+    for _ in range(n_iter):
+        t, b = fwhm(p, dz, level)
+        new = 0.5 * np.median(p[(z >= (0 if t is None else t)) & (z <= (len(p) * dz if b is None else b))])
+        if abs(new - level) < 1e-4:
+            break
+        level = 0.5 * (level + new)
+    return t, b
 
 
 def lattice_shifts(sl, dx, n_peaks=12, kmin=0.15, kmax=1.2):
@@ -101,13 +117,15 @@ def lattice_shifts(sl, dx, n_peaks=12, kmin=0.15, kmax=1.2):
 def readout(obj, dx, dz):
     from mep_reference import lean_tilt
     p = depth_profile(obj)
-    top, bot = fwhm(p, dz)
+    top, bot = edges(p, dz)
+    h0, h1 = fwhm(p, dz)
     box = len(p) * dz
     touches = [s for s, hit in (("top", top is None or top < MARGIN * dz),
                                 ("bottom", bot is None or bot > box - MARGIN * dz)) if hit]
     t0, t1 = 0.0 if top is None else top, box if bot is None else bot
     z = (np.arange(len(p)) + 0.5) * dz
-    inside = np.flatnonzero((z >= t0) & (z <= t1))
+    h0, h1 = 0.0 if h0 is None else h0, box if h1 is None else h1
+    inside = np.flatnonzero((z >= h0) & (z <= h1))
     disp = lattice_shifts(obj[inside], dx)
     lean = lean_tilt(z[inside], disp)
     h = len(inside) // 2
@@ -115,7 +133,8 @@ def readout(obj, dx, dz):
     spread = [abs(parts[0][k] - parts[1][k]) / 2 for k in range(2)]      # 0 for a straight column, large for a bent one
     std = obj.reshape(len(obj), -1).std(1)
     above = np.flatnonzero(std >= 0.5 * std.max())
-    return {"thickness_A": float(t1 - t0), "top_A": float(t0), "bottom_A": float(t1), "box_A": float(box),
+    return {"thickness_A": float(t1 - t0), "top_A": float(t0), "bottom_A": float(t1),
+            "thickness_halfpeak_A": float(h1 - h0), "box_A": float(box),
             "contained": not touches, "touches": touches, "lean_mrad": lean["tilt_mrad"],
             "lean_lsq_mrad": lean["tilt_lsq_mrad"], "lean_spread_mrad": spread,
             "lean_top_bottom_mrad": parts, "profile": p.tolist(), "shift_A": disp.tolist(), "shift_z_A": z[inside].tolist(), "n_slices_inside": int(len(inside)),

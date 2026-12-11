@@ -58,3 +58,32 @@ def test_spread_separates_straight_from_bent_columns():
     a, b = slab(lean=(3.0, 0.0)), slab(lean=(-3.0, 0.0))
     bent = np.concatenate([a[:25], b[25:]])                      # leans one way above the middle, the other below
     assert rd.readout(bent, DX, DZ)["lean_spread_mrad"][0] > 2.0
+
+
+def _slab(T, top_brightness, blur, box=600, dz=10, z0=100):
+    """Depth profile of a slab whose brightness rises from top_brightness to 1 at the bottom, with blurred edges."""
+    from scipy.special import erf
+    z = (np.arange(box // dz) + 0.5) * dz
+    u = np.clip((z - z0) / T, 0, 1)
+    p = (top_brightness + (1 - top_brightness) * u ** 2) * 0.5 * (erf((z - z0) / blur / 2 ** .5)
+                                                                  - erf((z - z0 - T) / blur / 2 ** .5))
+    return p / p.max()
+
+
+@pytest.mark.parametrize("T", [200, 380])
+@pytest.mark.parametrize("bright", [1, 0.6, 0.4, 0.25])
+@pytest.mark.parametrize("blur", [20, 40])
+def test_thickness_of_an_unevenly_bright_slab(T, bright, blur):
+    t, b = rd.edges(_slab(T, bright, blur), 10)
+    assert abs((b - t) / T - 1) < 0.10
+
+
+def test_edges_equal_the_fwhm_when_evenly_bright():
+    p = _slab(380, 1, 20)
+    assert np.allclose(rd.edges(p, 10), rd.fwhm(p, 10), atol=2)
+
+
+def test_edges_none_where_the_profile_never_falls():
+    p = np.r_[np.ones(30), np.zeros(20)]
+    t, b = rd.edges(p, 10)
+    assert t is None and b is not None

@@ -42,6 +42,7 @@ def main():
     th, ih, bh, sh = 1.12, 3.3, 1.04, 3.0
     W, H = left + len(a.names) * (cw + gx), top + th + ih + 0.36 + bh + 0.36 + sh + 0.55
     fig = plt.figure(figsize=(W, H))
+    box0 = None
 
     def axes(x, y, w, h):
         ax = fig.add_axes([x / W, 1 - (y + h) / H, w / W, h / H])
@@ -52,7 +53,7 @@ def main():
     def note(x, y, s, **k):
         fig.text(x / W, 1 - y / H, s, va="top", color=k.pop("color", TEXT), **k)
 
-    note(left, 0.1, "Can the PtyRAD thickness be trusted?  Iteration 200, tilt and lean are (y, x) in mrad", fontsize=12)
+    note(left, 0.1, "Can the PtyRAD thickness be trusted?  Tilt and lean are (y, x) in mrad", fontsize=12)
     for j, n in enumerate(a.names):
         r = rows[n]
         obj, dx, dz = load(r["model"])
@@ -97,10 +98,11 @@ def main():
         ax = axes(x0, y, sw, sh)
         ax.imshow(sec, cmap="gray", aspect="auto", extent=[0, w, box / 10, 0], vmin=np.percentile(sec, 1),
                   vmax=np.percentile(sec, 99.7))
-        ax.set_xticks([]), ax.set_yticks([0, 10, 20, 30, 40, 50]), ax.tick_params(labelsize=8)
+        ax.set_xticks([]), ax.set_yticks(np.arange(0, box / 10 + 1, 10)), ax.tick_params(labelsize=8)
         if j == 0:
             ax.set_ylabel("depth (nm)", fontsize=9)
-        else:
+            box0 = box
+        elif box == box0:
             ax.set_yticklabels([])
         bx = axes(x0 + sw + 0.08, y, pw, sh)
         z = (np.arange(len(p)) + 0.5) * dz / 10
@@ -117,7 +119,7 @@ def main():
         note(x0 + sw + 0.08, y - 0.2, "lattice signal", fontsize=8.5)
     from matplotlib.lines import Line2D
     fig.legend(handles=[Line2D([], [], color=CUT_C, lw=1.2, label="where the section is cut"),
-                        Line2D([], [], color=PTY_C, lw=1.3, ls="--", label="PtyRAD thickness (half maximum)"),
+                        Line2D([], [], color=PTY_C, lw=1.3, ls="--", label="PtyRAD thickness"),
                         Line2D([], [], color=BOTT_C, lw=4, label="BOTT thickness, same centre")],
                loc="upper left", bbox_to_anchor=(left / W, 1 - 0.4 / H), ncol=3, fontsize=9, frameon=False, borderaxespad=0)
     fig.savefig(a.out, dpi=110, bbox_inches=None)
