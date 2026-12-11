@@ -32,6 +32,7 @@ RERUN = {"1816": 512, "1817": 512, "1818": 576, "1819": 512, "1820": 512, "1822"
 # trusted or noisy; 10 empty slices on top (ptyrad_pad_checkpoint.py) on 1820 and 1822, whose columns reached the top
 REFINE = {"1816": {"dz_A": 5.0}, "1817": {"dz_A": 5.0}, "1819": {"dz_A": 5.0}, "1820": {"pad_top": 10}, "1822": {"pad_top": 10}}
 REFINE_NITER = 50
+REFINE_LR = 0.5            # of every learning rate: at 1x the loss of the converged model rises 3-8 % within 10 iterations
 GPU_LOAD = 1.2e8          # batch x slices x px^2 that fits a 2g.20gb slice
 
 
@@ -74,6 +75,8 @@ def make_refine(p, model, dz_A=None, pad_top=0):
         cp["obj_zblur"]["kernel_size"] = int((cp["obj_zblur"]["kernel_size"] - 1) * f) + 1
         cp["kz_filter"]["beta"] *= f
         p["loss_params"]["loss_sparse"]["weight"] *= f           # a mean over voxels
+    for k, v in p["model_params"]["update_params"].items():
+        v["lr"] *= REFINE_LR / (f if k in ("obja", "objp") else 1)      # f slices add up to one step of the old slice
     accum = next(g for g in (1, 2, 4, 8, 16) if BATCH // g * ip["obj_Nlayer"] * f * ip["simu_Npix"] ** 2 <= GPU_LOAD)
     rp["BATCH_SIZE"] = {"size": BATCH // accum, "grad_accumulation": accum}
     return p

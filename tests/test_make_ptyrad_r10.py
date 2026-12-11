@@ -123,3 +123,11 @@ def test_finer_slices_keep_the_depth_smoothing_and_the_effective_batch():
 def test_padded_checkpoint_keeps_its_slice_thickness():
     ip = refined(pad_top=10)["init_params"]
     assert ip["obj_Nlayer"] == 60 and ip["obj_slice_thickness"] == 10.0 and ip["obj_z_resample"] is None
+
+
+def test_refinement_halves_the_learning_rates_and_keeps_the_projected_object_step_for_finer_slices():
+    lr = {k: v["lr"] for k, v in refined()["model_params"]["update_params"].items()}
+    assert lr["obja"] == lr["objp"] == pytest.approx(5e-4)
+    assert lr["probe"] == pytest.approx(5e-5) and lr["probe_pos_shifts"] == pytest.approx(2.5e-4)
+    lr5 = {k: v["lr"] for k, v in refined(dz_A=5.0)["model_params"]["update_params"].items()}
+    assert lr5["objp"] == lr5["obja"] == pytest.approx(2.5e-4) and lr5["probe"] == lr["probe"]
