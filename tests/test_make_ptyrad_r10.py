@@ -87,3 +87,39 @@ def test_rerun_window_splits_the_batch_to_fit_the_gpu():
 
 def test_rerun_covers_only_the_datasets_over_the_window_rule():
     assert set(mp10.RERUN) < set(mp10.THIN) and min(mp10.RERUN.values()) > mp10.NPIX
+
+
+def refined(**kw):
+    base = yaml.safe_load((REPO / "scripts/calibrate/ptyrad_si1758_template.yaml").read_text(encoding="utf-8"))
+    run = {"label": "s1816", "pattern": "p", "tilt": [-25.0, 0.5], "npix": 512,
+           "fit": {"aberrations_mid": AB, "meta": {"step": 0.5}}}
+    return mp10.make_refine(mp10.make_params(base, run, "/out"), "/ck/model.hdf5", **kw)
+
+
+def test_refinement_continues_from_the_checkpoint_for_50_iterations():
+    p = refined()
+    ip = p["init_params"]
+    for k in ("obj", "probe", "pos"):
+        assert ip[f"{k}_source"] == "PtyRAD" and ip[f"{k}_params"] == "/ck/model.hdf5"
+    assert ip["pos_scan_rand_std"] is None                        # else the loaded positions are jittered again
+    assert p["recon_params"]["NITER"] == 50
+    assert p["constraint_params"]["obj_z_recenter"]["start_iter"] is None
+    assert ip["obj_z_resample"] is None and ip["simu_Npix"] == 512
+    assert p["constraint_params"]["obj_zblur"]["std"] == 1
+
+
+def test_finer_slices_keep_the_depth_smoothing_and_the_effective_batch():
+    p = refined(dz_A=5.0)
+    ip, cp = p["init_params"], p["constraint_params"]
+    assert ip["obj_z_resample"] == {"mode": "target_slice_thickness", "value": 5.0}
+    assert ip["obj_Nlayer"] == 50 and ip["obj_slice_thickness"] == 10.0      # what the checkpoint holds
+    assert cp["obj_zblur"]["std"] == 2 and cp["obj_zblur"]["kernel_size"] == 9
+    assert cp["kz_filter"]["beta"] == 2
+    assert p["loss_params"]["loss_sparse"]["weight"] == pytest.approx(0.2)
+    b = p["recon_params"]["BATCH_SIZE"]
+    assert b["size"] * b["grad_accumulation"] == 16 and b["size"] * 100 * 512 ** 2 <= 1.2e8
+
+
+def test_padded_checkpoint_keeps_its_slice_thickness():
+    ip = refined(pad_top=10)["init_params"]
+    assert ip["obj_Nlayer"] == 60 and ip["obj_slice_thickness"] == 10.0 and ip["obj_z_resample"] is None

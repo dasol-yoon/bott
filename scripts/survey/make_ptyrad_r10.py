@@ -28,6 +28,10 @@ NITER, BATCH, SUBSCAN, OBJ_LR = 200, 16, 64, 1e-3
 NPIX = 384
 # second pass
 RERUN = {"1816": 512, "1817": 512, "1818": 576, "1819": 512, "1820": 512, "1822": 512, "1846": 512, "1847": 512, "1848": 512}
+# refinement of the second pass (user, 2026-12-11), 50 iterations from its checkpoint: 5 A slices where the thickness was
+# trusted or noisy; 10 empty slices on top (ptyrad_pad_checkpoint.py) on 1820 and 1822, whose columns reached the top
+REFINE = {"1816": {"dz_A": 5.0}, "1817": {"dz_A": 5.0}, "1819": {"dz_A": 5.0}, "1820": {"pad_top": 10}, "1822": {"pad_top": 10}}
+REFINE_NITER = 50
 GPU_LOAD = 1.2e8          # batch x slices x px^2 that fits a 2g.20gb slice
 
 
@@ -50,6 +54,28 @@ def make_params(base, run, out_dir):
     rp.update({"NITER": NITER, "SAVE_ITERS": 50, "BATCH_SIZE": {"size": BATCH // accum, "grad_accumulation": accum},
                "INDICES_MODE": {"mode": "center", "subscan_slow": SUBSCAN, "subscan_fast": SUBSCAN},
                "output_dir": str(Path(out_dir) / run["label"]), "postfix": run["label"]})
+    return p
+
+
+def make_refine(p, model, dz_A=None, pad_top=0):
+    """Continue params p from a checkpoint. dz_A: new slice thickness, with the depth smoothing kept the same in A.
+    pad_top: slices already added to the checkpoint."""
+    ip, cp, rp = p["init_params"], p["constraint_params"], p["recon_params"]
+    for k in ("obj", "probe", "pos"):
+        ip[f"{k}_source"], ip[f"{k}_params"] = "PtyRAD", model
+    ip["pos_scan_rand_std"] = None                               # or PtyRAD jitters the loaded positions
+    cp["obj_z_recenter"]["start_iter"] = None
+    rp["NITER"], rp["SAVE_ITERS"] = REFINE_NITER, 25
+    ip["obj_Nlayer"] = NLAYER + pad_top
+    f = DZ_A / dz_A if dz_A else 1
+    if dz_A:
+        ip["obj_z_resample"] = {"mode": "target_slice_thickness", "value": dz_A}
+        cp["obj_zblur"]["std"] *= f                              # blur and kz filter are in slices
+        cp["obj_zblur"]["kernel_size"] = int((cp["obj_zblur"]["kernel_size"] - 1) * f) + 1
+        cp["kz_filter"]["beta"] *= f
+        p["loss_params"]["loss_sparse"]["weight"] *= f           # a mean over voxels
+    accum = next(g for g in (1, 2, 4, 8, 16) if BATCH // g * ip["obj_Nlayer"] * f * ip["simu_Npix"] ** 2 <= GPU_LOAD)
+    rp["BATCH_SIZE"] = {"size": BATCH // accum, "grad_accumulation": accum}
     return p
 
 
@@ -77,16 +103,21 @@ def main():
     ap.add_argument("--run-dir", required=True, help="output directory as the cluster sees it")
     ap.add_argument("--write-dir", required=True, help="where to write the params here")
     ap.add_argument("--rerun", action="store_true", help="second pass: the RERUN datasets at their larger window")
+    ap.add_argument("--refine", help="JSON {dataset: checkpoint as the cluster sees it}: refine the REFINE datasets")
     a = ap.parse_args()
     base = yaml.safe_load(Path(a.template).read_text(encoding="utf-8"))
     out = Path(a.write_dir).expanduser()
     out.mkdir(parents=True, exist_ok=True)
     runs = make_runs(json.loads(Path(a.table).read_text(encoding="utf-8")), a.acbf, a.data_dir,
-                     list(RERUN) if a.rerun else THIN)
-    if a.rerun:
+                     list(REFINE) if a.refine else list(RERUN) if a.rerun else THIN)
+    models = json.loads(Path(a.refine).read_text(encoding="utf-8")) if a.refine else {}
+    if a.rerun or a.refine:
         runs = [{**r, "npix": RERUN[r["label"][1:]]} for r in runs]
     for run in runs:
         p = make_params(base, run, a.run_dir)
+        if a.refine:
+            n = run["label"][1:]
+            p = make_refine(p, models[n], **REFINE[n])
         (out / f"params_{run['label']}.yaml").write_text(yaml.safe_dump(p, sort_keys=False, allow_unicode=True),
                                                           encoding="utf-8")
         ip = p["init_params"]
