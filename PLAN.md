@@ -42,7 +42,7 @@ with their status (user, 2026-12-09).
 | 7 | 2-fold centre with a gate; fallback +-17, then a hand-set wide pass | per dataset in the round-7 report | 2-fold within 3.5 mrad on 18/29 | 29 reconstructions; 25 flagged for re-run |
 | 8 | BF & DF seed (sim 24/24, data 19/29 within 3.3 mrad); candidate screen by windowed loss (9/13, failures flagged); I_BF thickness (56 A rms); window rule | seed 19, screen 9, wide search 4 (proposed, not yet run) | measured against round-7 BOTT only; BOTT's tilt has the lowest loss of every start (13/13, 4/4 on 1804-1808) | not answerable: reconstructions limited by PtyRAD settings (sub-scan updates, aberration-free probe); 2.5 mrad not resolved (1806) |
 | 9 | implement in `bo`; PACBED sensitivity to tilt, thickness, C10, C12, C21, C23 (exploratory) | recorded per dataset | re-fit of all 29 from the new starts: a new set of estimates | - |
-| 10 | - | - | - | PtyRAD on the 20 thin datasets at the round-9 BOTT tilts |
+| 10 | no change; PtyRAD lean supports the BF/DF seed | - | 1804-1808: PtyRAD puts the y tilt between BOTT and the start | 20 thin datasets: thickness within 21 % and lean < 3 mrad on 19 (not 1744); 8 images resolved, 12 not clean (PtyRAD or probe suspected) |
 | 11 | not planned; after the round-10 results | | | |
 
 ## Ground rules
@@ -655,7 +655,7 @@ evaluation is deferred (backlog). No PtyRAD runs.
   branch; recalibrate against phonon thicknesses (backlog).
 - **Memory:** 4 phonon configurations on the full canvas at 2400 A need ~27 GB (8 do not fit in 32 GB).
 
-## Round 10 (planned, revised by the user 2026-12-09): PtyRAD on the 20 thin datasets (question 4)
+## Round 10 (runs done 2026-12-11, revised by the user 2026-12-09): PtyRAD on the 20 thin datasets (question 4)
 
 Branch `chl-dev-s10-ptyrad`. Datasets: 1744, 1758, 1804, 1806, 1807, 1808, 1810, 1811, 1814, 1816, 1817, 1818, 1819,
 1820, 1822, 1835, 1837, 1846, 1847, 1848. One reconstruction each, the same settings for all:
@@ -691,6 +691,11 @@ Branch `chl-dev-s10-ptyrad`. Datasets: 1744, 1758, 1804, 1806, 1807, 1808, 1810,
   - It moves the probe back with an untilted propagator, so at a tilt each shift also displaces the probe sideways by
     shift x tan(tilt): a 1-slice shift changes the patterns by 16-17 % at 21-29 mrad, 4-5 % with the tilt included
     (`scripts/analysis/ptyrad_z_recenter_check.py`). This is the loss jump at iteration 50 on 1816-1819 (3-6 %).
+- **Refinement (user, 2026-12-11), done:** 50 iterations from the checkpoints at half of all learning rates (at the full rates the
+  loss rises): 1816, 1817, 1819 with 5 A slices; 1820, 1822 with 10 empty slices on top (60 nm box), because no
+  obj_z_recenter percentile moves them.
+- **Outcome:** report `docs/reports/2026-12-11-bott-round10-report/`. Open: 1806 at a y tilt of -4.3 mrad (is BOTT's tilt off?);
+  1744; 1758 with the round-7 probe (ring-shaped columns); a taller box for 1818; a half-rate final stage for the rest.
 - Known limit: tcBF C10 is reliable to ~10 nm and ambiguous by +-50-110 A at 25 nm.
 - Frozen phonons stay opt-in (off by default) and are not used in round 10.
 - No EELS plan. The nine thick datasets are set aside.

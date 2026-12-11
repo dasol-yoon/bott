@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026.12.11 round 10 (branch chl-dev-s10-ptyrad): PtyRAD on the 20 thin datasets
+- `scripts/survey/make_ptyrad_r10.py`: one params file per dataset (50 nm, 1 nm slices, BOTT tilt, fast-acbf probe);
+  `--rerun` (wider window) and `--refine` (5 A slices or padded box, half learning rates).
+- `scripts/survey/ptyrad_pad_checkpoint.py`: empty slices on top of a checkpoint, the probe moved back with the tilted
+  propagator. `scripts/analysis/ptyrad_probe_extent.py`: size of the beam core against the window.
+- Readout (`scripts/analysis/ptyrad_r10_readout.py`): the lean from lattice phases (rounds 7-8 read about a tenth of it), and
+  the thickness at half of the crystal's median brightness. Half of the peak read 1820 and 1822 25-30 % thin.
+- `ptyrad_r10_contact.py`, `ptyrad_r10_trust.py`, `ptyrad_r10_summary.py` (figures, table data),
+  `ptyrad_z_recenter_check.py` (obj_z_recenter moves the probe without the tilt).
+- Result: thickness within 21 % of BOTT and lean below 3 mrad on 19 of 20 (not 1744). The y lean follows
+  (BF/DF start - BOTT) on the ten seeded datasets, r = 0.97. Report: `docs/reports/2026-12-11-bott-round10-report/`.
+
 ## 2026.12.09 round 9 (branch chl-dev-s9-expfit): the round-8 initialisation in BOTT, re-fit, sensitivity, phonons
 - `bott/initial_guess.py`: I_BF thickness inversion on shipped frozen-phonon curves, the window rule (64 px steps of
   0.75 t_max, floor 192 px, was 128), the BF/DF seed decision and the loss-screened candidates (each logged with its

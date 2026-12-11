@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOTT round 10: PtyRAD on the 20 thin datasets</title>
+<meta name="claude:search" content="Round-10 report on BOTT, which fits crystal tilt and thickness to PACBED patterns. Compares the BOTT tilt and thickness of 20 thin silicon datasets with PtyRAD multislice ptychography: results table, residual column lean, and a contact sheet of depth-summed phase and xz cross-sections. Also covers the thickness readout, obj_z_recenter and open questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* Same type and colour as the round-6 refactor report: results first, then evidence, then the record.
+   COLOUR white ground, ink #14161a, deep teal #0b5d63 for structure, brick #b5361d for open problems
+   TYPE Libre Caslon Text for headings, Inter for text, JetBrains Mono for code
+   PICTURE the session grid of PACBEDs with their zone-axis centres, then the Laue schematic
+   LAYOUT one column, key figures in tiles, tables in scrollers */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6eaeb);--mute:light-dark(#555b61,#9aa5a8);--rule:light-dark(#d9dcdf,#2a3538);--teal:light-dark(#0b5d63,#5cc0c6);--brick:light-dark(#b5361d,#ff8a70);--panel:light-dark(#f4f6f6,#132024);--ok:light-dark(#2d6a2d,#8fd18f);--warn:light-dark(#9a6200,#f0b95a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.58 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:40px 0 18px;border-bottom:1px solid var(--rule)}
+h1{font:700 clamp(30px,4.4vw,44px)/1.08 "Libre Caslon Text",Georgia,serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font:700 27px/1.15 "Libre Caslon Text",Georgia,serif;letter-spacing:-.01em;margin:48px 0 10px;text-wrap:balance}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:26px 0 6px}
+p{margin:0 0 12px;max-width:76ch}
+.lede{font-size:18px;max-width:80ch}
+.meta{color:var(--mute);font-size:14px;margin-top:10px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px;white-space:nowrap;background:var(--bg)}
+nav a{color:var(--teal);text-decoration:none;flex:none}
+nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+code{font:13.5px/1.4 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere;background:var(--panel);padding:1px 4px;border-radius:3px}
+pre{overflow-x:auto;background:var(--panel);padding:12px 14px;border-radius:4px;font:13px/1.5 "JetBrains Mono",monospace;margin:8px 0 14px}
+pre code{background:none;padding:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:6px 0 16px}
+th{text-align:left;font-weight:600;border-bottom:1.5px solid var(--ink);padding:7px 8px;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:7px 8px;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.y{color:var(--ok);font-weight:600}
+.n{color:var(--brick);font-weight:600}
+.e{color:var(--warn);font-weight:600}
+.m{color:var(--mute)}
+figure{margin:18px 0 24px}
+figure img{width:100%;height:auto;display:block;background:#fff;border-radius:4px}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px;max-width:90ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:22px 0 8px}
+.kpi{background:var(--panel);border-radius:4px;padding:14px 16px}
+.kpi .k{font-size:13px;color:var(--mute)}
+.kpi .v{font:700 22px/1.2 "Libre Caslon Text",Georgia,serif;margin:4px 0}
+.kpi .s{font-size:13.5px;color:var(--mute)}
+.box{background:var(--panel);border-radius:4px;padding:14px 16px;margin:12px 0 18px}
+.box p:last-child{margin-bottom:0}
+ul.t,ol.t{padding-left:20px;margin:6px 0 12px}
+ul.t li,ol.t li{margin-bottom:7px;max-width:84ch}
+.acc{font-size:14.5px;border-left:3px solid var(--teal);padding:4px 0 4px 12px;margin:8px 0 16px;max-width:84ch}
+.open{border-left-color:var(--brick)}
+footer{margin:50px 0 40px;padding-top:14px;border-top:1px solid var(--rule);color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+table.br td{line-height:1.35}
+table.br td.r{white-space:nowrap}
+.basis{font-size:12.5px;color:var(--mute);margin-top:3px;max-width:30ch}
+th.num{white-space:normal}section a{color:var(--teal)}#table td:last-child{min-width:190px}#table td:last-child .m{font-size:13px}</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>BOTT round 10: PtyRAD on the 20 thin datasets</h1>
+<div class="lede">
+<p>Each dataset was reconstructed with PtyRAD at its BOTT tilt, to check the tilt and thickness that BOTT found.</p>
+<ul class="t">
+<li><b>The thicknesses agree.</b> PtyRAD is within 21 % of BOTT on 19 of the 20 datasets, and within 11 % on 14. The exception is 1744 (+47 %).</li>
+<li><b>The tilts are right to about 3 mrad.</b> The columns lean by less than 3 mrad in each direction on 19 of the 20. 1744 leans by 9 mrad.</li>
+<li><b>The remaining tilt error is probably BOTT's.</b> On the ten datasets BOTT started from the BF/DF estimate, the y lean points back towards that start (r = 0.97).</li>
+<li><b>The images are good on eight datasets.</b> On the other twelve the columns are ring-shaped, stretched or streaked.</li>
+</ul>
+</div>
+<p class="meta">Report for review · 2026-12-11 · branch <code>chl-dev-s10-ptyrad</code> · source of truth: <code>docs/reports/2026-12-11-bott-round10-report/</code> on that branch</p>
+</header>
+<nav class="scroll"><a href="#core">Core questions</a><a href="#table">Results table</a><a href="#contact">All 20 datasets</a><a href="#lean">What the lean says</a><a href="#readout">Reading the thickness</a><a href="#tilt">Tilt and slices</a><a href="#recenter">obj_z_recenter</a><a href="#passes">Windows and refinement</a><a href="#setup">Settings</a><a href="#open">Open questions</a></nav>
+
+<section id="core">
+<h2>The four core questions after round 10</h2>
+<div class="scroll"><table>
+<thead><tr><th>Question</th><th>After round 10</th></tr></thead>
+<tbody>
+<tr><td><b>1. How do we initialise BOTT from the experimental pattern?</b></td><td>No change to the method. The BF/DF start gains support: PtyRAD's lean points towards it on the datasets that used it.</td></tr>
+<tr><td><b>2. What value do we start from?</b></td><td>No new BOTT fits. The tilts are round 9's.</td></tr>
+<tr><td><b>3. What does BOTT find, and how close was the start?</b></td><td>Same values as round 9. On 1804–1808, where BOTT moved 2.5–3.4 mrad away from its start, PtyRAD suggests the true y tilt is <a href="#lean">half to two-thirds of the way back</a>.</td></tr>
+<tr><td><b>4. Do the BOTT values give a good PtyRAD reconstruction? If not, is it BOTT or PtyRAD?</b></td><td><b>Mostly yes for the values, not yet for the images.</b> Thickness and tilt hold on 19 of 20; 1744 needs another look. Twelve images are not clean. The small leans mean the BOTT tilt is an unlikely cause for the ring-shaped six; the probe start is the suspect, untested.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="table">
+<h2>BOTT and PtyRAD, dataset by dataset</h2>
+<div class="scroll"><table><thead><tr><th>Dataset</th><th class="num">BOTT tilt (y, x), mrad</th><th class="num">BOTT thickness, nm</th><th class="num">PtyRAD thickness, nm</th><th class="num">PtyRAD − BOTT</th><th class="num">Quarters of the field, nm</th><th class="num">Residual lean (y, x), mrad</th><th>Atom columns</th></tr></thead><tbody><tr><td>1744</td><td class="num">+17.4, +4.6</td><td class="num">10.4</td><td class="num"><b>15.3</b></td><td class="num"><span class="n">+47 %</span></td><td class="num">14.6–15.8</td><td class="num"><span class="n">−9.4, −0.9</span></td><td>stretched<br><span class=m>lean 9 mrad: tilt and thickness both in doubt</span></td></tr><tr><td>1758</td><td class="num">+2.3, +4.9</td><td class="num">21.9</td><td class="num"><b>21.3</b></td><td class="num">−3 %</td><td class="num">20.8–21.6</td><td class="num">−2.7, −1.0</td><td>ring-shaped</td></tr><tr><td>1804</td><td class="num">−6.0, +3.6</td><td class="num">20.7</td><td class="num"><b>24.2</b></td><td class="num">+17 %</td><td class="num">23.3–24.9</td><td class="num">+2.3, +0.3</td><td>resolved</td></tr><tr><td>1806</td><td class="num">−6.1, +3.0</td><td class="num">21.1</td><td class="num"><b>24.1</b></td><td class="num">+14 %</td><td class="num">23.9–24.3</td><td class="num">+1.8, 0.0</td><td>resolved</td></tr><tr><td>1807</td><td class="num">−6.1, +3.4</td><td class="num">21.5</td><td class="num"><b>23.6</b></td><td class="num">+10 %</td><td class="num">21.9–23.9</td><td class="num">+1.2, +0.1</td><td>ring-shaped</td></tr><tr><td>1808</td><td class="num">−6.2, +3.6</td><td class="num">21.1</td><td class="num"><b>23.1</b></td><td class="num">+9 %</td><td class="num">22.0–24.0</td><td class="num">+1.6, +0.3</td><td>ring-shaped</td></tr><tr><td>1810</td><td class="num">−9.1, +2.3</td><td class="num">23.8</td><td class="num"><b>23.9</b></td><td class="num">+1 %</td><td class="num">22.3–24.8</td><td class="num">+0.3, 0.0</td><td>ring-shaped</td></tr><tr><td>1811</td><td class="num">−10.7, +1.9</td><td class="num">24.2</td><td class="num"><b>24.2</b></td><td class="num">0 %</td><td class="num">22.9–25.6</td><td class="num">+0.5, −0.2</td><td>ring-shaped</td></tr><tr><td>1814</td><td class="num">−15.0, +1.3</td><td class="num">24.2</td><td class="num"><b>29.3</b></td><td class="num"><span class="n">+21 %</span></td><td class="num">24.4–33.8</td><td class="num">−0.6, −0.1</td><td>ring-shaped<br><span class=m>quarters of the field disagree</span></td></tr><tr><td>1816</td><td class="num">−25.3, +0.5</td><td class="num">25.3</td><td class="num"><b>26.9</b></td><td class="num">+6 %</td><td class="num">26.1–28.0</td><td class="num">−0.6, +0.2</td><td>resolved</td></tr><tr><td>1817</td><td class="num">−29.3, −0.5</td><td class="num">22.7</td><td class="num"><b>26.4</b></td><td class="num">+17 %</td><td class="num">25.7–27.5</td><td class="num">+2.4, +0.8</td><td>stretched<br><span class=m>lean uneven (upper and lower halves differ by 4 mrad)</span></td></tr><tr><td>1818</td><td class="num">−33.6, −1.7</td><td class="num">33.4</td><td class="num"><b>≥ 35.2</b></td><td class="num">+5 %</td><td class="num">31.4–35.6</td><td class="num">−1.1, +1.1</td><td>stretched<br><span class=m>still at the top of the box, so a lower limit; lean uneven</span></td></tr><tr><td>1819</td><td class="num">−29.0, −1.2</td><td class="num">37.6</td><td class="num"><b>39.4</b></td><td class="num">+5 %</td><td class="num">32.7–38.8</td><td class="num">−1.9, +0.1</td><td>streaked, noisy<br><span class=m>noise fills the box; lean uneven</span></td></tr><tr><td>1820</td><td class="num">−26.1, −0.8</td><td class="num">38.8</td><td class="num"><b>35.5</b></td><td class="num">−8 %</td><td class="num">34.3–37.0</td><td class="num">−1.7, +0.4</td><td>resolved</td></tr><tr><td>1822</td><td class="num">−20.7, 0.0</td><td class="num">39.6</td><td class="num"><b>35.7</b></td><td class="num">−10 %</td><td class="num">33.1–37.7</td><td class="num">−1.3, +0.4</td><td>resolved</td></tr><tr><td>1835</td><td class="num">−12.4, +1.7</td><td class="num">35.7</td><td class="num"><b>30.2</b></td><td class="num">−15 %</td><td class="num">25.7–32.4</td><td class="num">−1.2, +0.5</td><td>streaked, noisy<br><span class=m>noise fills the box</span></td></tr><tr><td>1837</td><td class="num">−6.2, +2.8</td><td class="num">34.9</td><td class="num"><b>31.0</b></td><td class="num">−11 %</td><td class="num">27.6–32.9</td><td class="num">−1.2, +0.5</td><td>streaked, noisy<br><span class=m>noise fills the box</span></td></tr><tr><td>1846</td><td class="num">+15.1, +6.1</td><td class="num">28.8</td><td class="num"><b>28.2</b></td><td class="num">−2 %</td><td class="num">25.5–29.5</td><td class="num">−1.1, −0.2</td><td>resolved</td></tr><tr><td>1847</td><td class="num">+15.2, +5.8</td><td class="num">26.9</td><td class="num"><b>27.0</b></td><td class="num">+1 %</td><td class="num">24.9–28.0</td><td class="num">−1.2, −0.2</td><td>resolved</td></tr><tr><td>1848</td><td class="num">+17.3, +6.0</td><td class="num">23.4</td><td class="num"><b>23.7</b></td><td class="num">+1 %</td><td class="num">22.8–24.7</td><td class="num">−1.8, −0.4</td><td>resolved</td></tr></tbody></table></div>
+<ul class="t">
+<li>The <b>PtyRAD thickness</b> uses the <a href="#readout">new readout</a>. “Quarters of the field” repeats it on each quarter of the image, as a measure of its spread.</li>
+<li>The <b>residual lean</b> is the slope of the columns left after PtyRAD's correction for the BOTT tilt. Zero means the BOTT tilt was exact. It is good to about 1 mrad.</li>
+</ul>
+<figure><img src="figures/thickness.png" alt="BOTT and PtyRAD thickness of each dataset as paired dots, sorted by BOTT thickness from 1744 at 10 nm to 1822 at 40 nm."><figcaption>BOTT and PtyRAD thickness, sorted by BOTT thickness. PtyRAD tends to read thicker below 25 nm and thinner above 35 nm.</figcaption></figure>
+</section>
+
+<section id="contact">
+<h2>All 20 datasets</h2>
+<figure><img src="figures/contact.png" alt="For each of the 20 datasets, the depth-summed phase above an xz cross-section, with tilt, lean and the BOTT and PtyRAD thickness."><figcaption>Top: phase summed over the crystal's depth. Bottom: xz cross-section along the yellow line. Dashed blue: PtyRAD's top and bottom of the crystal. Orange bar: BOTT thickness, drawn at the same centre. 1820 and 1822 have a 60 nm box, the others 50 nm.</figcaption></figure>
+<ul class="t">
+<li><b>Resolved</b> (8): 1804, 1806, 1816, 1820, 1822, 1846, 1847, 1848.</li>
+<li><b>Ring-shaped</b> (6): 1758, 1807, 1808, 1810, 1811, 1814. These have low to moderate tilt and small lean. The suspect is the fast-acbf probe start, which has a large coma (C21).</li>
+<li><b>Stretched along y</b> (3): 1744, 1817, 1818.</li>
+<li><b>Streaked and noisy</b> (3): 1819, 1835, 1837.</li>
+</ul>
+</section>
+
+<section id="lean">
+<h2>The lean points back to BOTT's starting tilt</h2>
+<p>In PtyRAD's convention, the true tilt is the BOTT tilt plus the lean. So each lean says how far, and in which direction, BOTT was off.</p>
+<figure style="max-width:660px"><img src="figures/lean.png" alt="Scatter of the PtyRAD y lean against the BF/DF start minus BOTT y tilt for ten datasets, following a line of slope 0.92."><figcaption>The ten datasets BOTT started from the BF/DF estimate. Right: the estimate was above the BOTT result. Up: PtyRAD says the tilt should be above the BOTT result. r = 0.97, slope 0.92, offset −0.9 mrad.</figcaption></figure>
+<p>The clearest case is 1804–1808, where the BF/DF estimate and BOTT have disagreed since round 8 (y tilt, mrad):</p>
+<div class="scroll"><table><thead><tr><th>Dataset</th><th class="num">BOTT y tilt</th><th class="num">BOTT + lean</th><th class="num">BF/DF start</th></tr></thead><tbody><tr><td>1804</td><td class="num">−6.0</td><td class="num"><b>−3.7</b></td><td class="num">−2.7</td></tr><tr><td>1806</td><td class="num">−6.1</td><td class="num"><b>−4.3</b></td><td class="num">−3.1</td></tr><tr><td>1807</td><td class="num">−6.1</td><td class="num"><b>−4.8</b></td><td class="num">−3.6</td></tr><tr><td>1808</td><td class="num">−6.2</td><td class="num"><b>−4.7</b></td><td class="num">−3.2</td></tr></tbody></table></div>
+<ul class="t">
+<li>PtyRAD puts the tilt between the two on these four datasets.</li>
+<li>The −0.9 mrad offset is unexplained.</li>
+<li>The x tilts show much weaker agreement (r = 0.53), but their leans are small (0.4 mrad rms).</li>
+<li><b>Test:</b> reconstruct 1806 at a y tilt of −4.3 mrad. If this reading is right, the lean goes to zero.</li>
+</ul>
+</section>
+
+<section id="readout">
+<h2>How the thickness is read</h2>
+<p>Earlier in this round 1820 and 1822 read 27 and 31 nm, although their columns are visibly longer. The readout was at fault, and is now replaced.</p>
+<figure><img src="figures/readout.png" alt="Depth profiles of 1806, 1820 and 1822, with widths at half of the peak and at half of the typical brightness."><figcaption>Crystal signal against depth. Dashed grey: the old cut, half of the peak. Blue: the new cut, half of the typical brightness.</figcaption></figure>
+<ul class="t">
+<li><b>The cause:</b> on these two, the bottom of the crystal reconstructs about twice as bright as the top. A cut at half of the peak brightness then removes real crystal at the top.</li>
+<li><b>The fix:</b> cut at half of the crystal's <i>typical</i> (median) brightness. For an evenly bright crystal the two are the same.</li>
+<li><b>The check:</b> on simulated profiles 20 and 38 nm thick, with tops down to a quarter of the bottom's brightness, the old cut reads up to 46 % thin. The new one stays within −6 and +9 %.</li>
+<li><b>Averaging the volume over x and y</b> was also tested. With its background removed and the new cut, it gives 36.4 and 35.2 nm on 1820 and 1822, so it agrees there. It fails on 1819 and 1837 (21 and 18 nm), where noise fills the box and hides the crystal. The readout therefore still uses the lattice signal.</li>
+<li><b>Limit:</b> it has not been tested on a reconstruction of a crystal of known thickness. The cut was also changed after we saw the BOTT values, although the simulated check doesn't use them.</li>
+</ul>
+<figure><img src="figures/trust.png" alt="Five datasets, 1816, 1817, 1819, 1820 and 1822, with summed phase, phase at the top, middle and bottom, cross-section and depth profile."><figcaption>The five datasets that were in question. The top and bottom of the box are now empty on all but 1819.</figcaption></figure>
+</section>
+
+<section id="tilt">
+<h2>Large tilts need finer slices</h2>
+<p>PtyRAD's tilt correction only removes the shift <i>between</i> slices. Within a slice the columns still shear, by the slice thickness times the tilt:</p>
+<div class="scroll"><table style="max-width:520px"><thead><tr><th>Tilt</th><th class="num">Shear in a 10 Å slice</th><th class="num">in a 5 Å slice</th></tr></thead><tbody>
+<tr><td>10 mrad</td><td class="num">0.10 Å</td><td class="num">0.05 Å</td></tr>
+<tr><td>34 mrad (1818)</td><td class="num">0.34 Å</td><td class="num">0.17 Å</td></tr></tbody></table></div>
+<ul class="t">
+<li>The pixel is 0.15 Å. 13 of the 20 datasets are tilted by more than 10 mrad.</li>
+<li>5 Å slices were tried on 1816, 1817 and 1819. <b>They gave no visible gain</b>: fine detail changed as much as on 1820 and 1822, which were refined with 10 Å slices. These were short runs (50 iterations), so they don't rule out a gain from a full one.</li>
+<li>The planned simulation (Si [110] at known tilts, 1 nm slices) will show how much loss to expect in the perfect case.</li>
+</ul>
+</section>
+
+<section id="recenter">
+<h2>How obj_z_recenter fires, and why to leave it off at a tilt</h2>
+<ul class="t">
+<li><b>When:</b> once per iteration, from iteration 50 to the end.</li>
+<li><b>What:</b> it finds the centre of the brightest 5 % of voxels and moves it halfway to the middle of the box, by at most one slice.</li>
+<li><b>On 1820 and 1822 it did almost nothing.</b> The bright bottom of the crystal was already mid-box, so the faint top stayed against the top surface. The columns were there before it started.</li>
+<li><b>No percentile fixes this.</b> The best one moves the crystal by 0.07 slices per iteration, because noise fills the box. Instead, 10 empty slices were added on top (60 nm box), and the crystal now fits.</li>
+<li><b>It also ignores the tilt</b> when it moves the probe to match. A one-slice move then changes the patterns by 16–17 % at 21–29 mrad, against 4–5 % with the tilt included. This explains the loss jump of 3–6 % at iteration 50 on 1816–1819. It looks like a bug in PtyRAD v1; v2 has not been checked.</li>
+</ul>
+</section>
+
+<section id="passes">
+<h2>Wider windows and the refinement round</h2>
+<p>All 20 ran first with a 384 px window. Nine whose beam filled more than 70 % of it were run again with a wider one, and five of those were then refined for 50 iterations.</p>
+<div class="scroll"><table><thead><tr><th>Dataset</th><th class="num">Beam core / 384 px window</th><th class="num">New window, px</th><th class="num">Thickness at 384 px, nm</th><th class="num">at the new window</th><th class="num">after refinement</th><th>Refinement</th><th class="num">Loss before → after</th></tr></thead><tbody><tr><td>1816</td><td class="num">75 %</td><td class="num">512</td><td class="num">27.9</td><td class="num">26.4</td><td class="num">26.9</td><td>5 Å slices</td><td class="num">0.400 → 0.389</td></tr><tr><td>1817</td><td class="num">82 %</td><td class="num">512</td><td class="num">29.2</td><td class="num">26.2</td><td class="num">26.4</td><td>5 Å slices</td><td class="num">0.395 → 0.387</td></tr><tr><td>1818</td><td class="num">94 %</td><td class="num">576</td><td class="num">33.7</td><td class="num">35.2</td><td class="num">–</td><td>–</td><td class="num">–</td></tr><tr><td>1819</td><td class="num">87 %</td><td class="num">512</td><td class="num">44.4</td><td class="num">38.6</td><td class="num">39.4</td><td>5 Å slices</td><td class="num">0.394 → 0.388</td></tr><tr><td>1820</td><td class="num">89 %</td><td class="num">512</td><td class="num">38.2</td><td class="num">38.2</td><td class="num">35.5</td><td>60 nm box</td><td class="num">0.401 → 0.392</td></tr><tr><td>1822</td><td class="num">78 %</td><td class="num">512</td><td class="num">34.5</td><td class="num">36.9</td><td class="num">35.7</td><td>60 nm box</td><td class="num">0.408 → 0.396</td></tr><tr><td>1846</td><td class="num">74 %</td><td class="num">512</td><td class="num">24.9</td><td class="num">28.2</td><td class="num">–</td><td>–</td><td class="num">–</td></tr><tr><td>1847</td><td class="num">71 %</td><td class="num">512</td><td class="num">30.6</td><td class="num">27.0</td><td class="num">–</td><td>–</td><td class="num">–</td></tr><tr><td>1848</td><td class="num">73 %</td><td class="num">512</td><td class="num">24.4</td><td class="num">23.7</td><td class="num">–</td><td>–</td><td class="num">–</td></tr></tbody></table></div>
+<ul class="t">
+<li>The beam now fills 53–68 % of the window. On 1820 and 1822 the wider window resolved the column pairs.</li>
+<li>The 70 % rule is judged on the beam alone. The reconstructed probe also grows a faint background, 20–27 % of its power, which a wider window doesn't remove.</li>
+<li><b>Refining needs half the learning rates.</b> At the original rates the loss rose by 3–8 % within 10 iterations.</li>
+<li>The lower loss on the 5 Å runs can't be credited to the slices, because the learning rates also changed.</li>
+</ul>
+</section>
+
+<section id="setup">
+<h2>Settings</h2>
+<div class="scroll"><table><tbody>
+<tr><td>Object</td><td>50 nm, 1 nm slices</td></tr>
+<tr><td>Tilt</td><td>round-9 BOTT tilt, fixed</td></tr>
+<tr><td>Probe start</td><td>fast-acbf aberrations, C10 at the middle of the box</td></tr>
+<tr><td>Scan and batch</td><td>64 × 64 sub-scan, batch 16</td></tr>
+<tr><td>Iterations, object learning rate</td><td>200, 1e-3 (refinement: 50, at half of all rates)</td></tr>
+<tr><td>Frozen phonons</td><td>off (opt-in)</td></tr>
+</tbody></table></div>
+<p><b>Correction to round 7.</b> Its leans were read with a method that returns about a tenth of the true value. The round-7 statement that the lean is at most 0.4 mrad on 27 of 29 datasets doesn't hold.</p>
+</section>
+
+<section id="open">
+<h2>Open questions</h2>
+<ol class="t">
+<li><b>Is BOTT's y tilt off by 1–3 mrad?</b> One run settles it: 1806 at −4.3 mrad.</li>
+<li><b>What is wrong on 1744?</b> Both its lean and its thickness disagree with BOTT. It is also the thinnest dataset, so BOTT constrains it least.</li>
+<li><b>Why are six datasets ring-shaped?</b> Run 1758 with the round-7 probe start to test the coma.</li>
+<li><b>Does 1818 need a taller box?</b> Its crystal still reaches the top.</li>
+<li><b>Would a short final stage at half the learning rates help the other 15 datasets?</b> It lowered the loss on all five it was used on.</li>
+</ol>
+<p>No runs are in progress. Round 11 is not planned yet.</p>
+</section>
+<footer>BOTT round 10 · 2026-12-11 · numbers behind the table: <code>data/r10_summary.json</code> next to this file in the repo</footer>
+</div>
+</body></html>
