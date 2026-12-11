@@ -63,7 +63,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 table.br td{line-height:1.35}
 table.br td.r{white-space:nowrap}
 .basis{font-size:12.5px;color:var(--mute);margin-top:3px;max-width:30ch}
-th.num{white-space:normal}section a{color:var(--teal)}#table td:last-child{min-width:190px}#table td:last-child .m{font-size:13px}</style>
+th.num{white-space:normal}section a,.lede a{color:var(--teal)}#table td:last-child{min-width:190px}#table td:last-child .m{font-size:13px}</style>
 </head>
 <body>
 <div class="wrap">
@@ -74,13 +74,13 @@ th.num{white-space:normal}section a{color:var(--teal)}#table td:last-child{min-w
 <ul class="t">
 <li><b>The thicknesses agree.</b> PtyRAD is within 21 % of BOTT on 19 of the 20 datasets, and within 11 % on 14. The exception is 1744 (+47 %).</li>
 <li><b>The tilts are right to about 3 mrad.</b> The columns lean by less than 3 mrad in each direction on 19 of the 20. 1744 leans by 9 mrad.</li>
-<li><b>The remaining tilt error is probably BOTT's.</b> On the ten datasets BOTT started from the BF/DF estimate, the y lean points back towards that start (r = 0.97).</li>
+<li><b>The remaining tilt error is probably BOTT's, at least in part.</b> On the ten datasets BOTT started from the BF/DF estimate, the y lean points back towards that start (r = 0.97). <a href="#gap">Other causes</a> can add to it.</li>
 <li><b>The images are good on eight datasets.</b> On the other twelve the columns are ring-shaped, stretched or streaked.</li>
 </ul>
 </div>
 <p class="meta">Report for review · 2026-12-11 · branch <code>chl-dev-s10-ptyrad</code> · source of truth: <code>docs/reports/2026-12-11-bott-round10-report/</code> on that branch</p>
 </header>
-<nav class="scroll"><a href="#core">Core questions</a><a href="#table">Results table</a><a href="#contact">All 20 datasets</a><a href="#lean">What the lean says</a><a href="#readout">Reading the thickness</a><a href="#tilt">Tilt and slices</a><a href="#recenter">obj_z_recenter</a><a href="#passes">Windows and refinement</a><a href="#setup">Settings</a><a href="#open">Open questions</a></nav>
+<nav class="scroll"><a href="#core">Core questions</a><a href="#table">Results table</a><a href="#contact">All 20 datasets</a><a href="#lean">What the lean says</a><a href="#readout">Reading the thickness</a><a href="#gap">Why they differ</a><a href="#tilt">Tilt and slices</a><a href="#recenter">obj_z_recenter</a><a href="#passes">Windows and refinement</a><a href="#setup">Settings</a><a href="#open">Open questions</a><a href="#next">Rounds 11 and 12</a></nav>
 
 <section id="core">
 <h2>The four core questions after round 10</h2>
@@ -143,6 +143,19 @@ th.num{white-space:normal}section a{color:var(--teal)}#table td:last-child{min-w
 <figure><img src="figures/trust.png" alt="Five datasets, 1816, 1817, 1819, 1820 and 1822, with summed phase, phase at the top, middle and bottom, cross-section and depth profile."><figcaption>The five datasets that were in question. The top and bottom of the box are now empty on all but 1819.</figcaption></figure>
 </section>
 
+<section id="gap">
+<h2>Why PtyRAD and BOTT can differ</h2>
+<p>The gaps in tilt and thickness don't all point to an error in BOTT. Six things can contribute:</p>
+<ul class="t">
+<li><b>They see different areas.</b> PtyRAD ran on the central 64 × 64 positions, a quarter of the scan area, while BOTT averages the full 128 × 128. Regional variation can therefore add to the gap in both tilt and thickness. It doesn't explain why the lean follows the BF/DF start, though, because that start also comes from the full scan.</li>
+<li><b>Some columns may be bent.</b> A bent column has no single tilt to compare. The upper and lower halves lean differently by 4–9 mrad in y on 1817, 1818 and 1819, and by 2.5–3.5 mrad on 1744 and 1837, but noise could cause part of that.</li>
+<li><b>Some datasets need a better PtyRAD run</b>: a better probe start, better depth alignment, thinner slices or a corrected tilt, depending on the dataset.</li>
+<li><b>The thickness reading isn't exact.</b> It depends on the quality of the reconstruction and on the method. Changing the cut alone moved 1820 by 8 nm.</li>
+<li><b>BOTT simulates a perfect crystal.</b> The real sample can carry damaged layers and contamination, which PtyRAD also reconstructs. The depth profile excludes part of them, because it follows the lattice.</li>
+<li><b>BOTT's model may still be mismatched</b>, in the intensity normalisation of the experimental data and in the missing phonons. In round 9, phonons made the thin datasets 2–9 % thicker. That would narrow the gap where PtyRAD reads thicker (mostly below 25 nm) and widen it where PtyRAD reads thinner (mostly above 35 nm).</li>
+</ul>
+</section>
+
 <section id="tilt">
 <h2>Large tilts need finer slices</h2>
 <p>PtyRAD's tilt correction only removes the shift <i>between</i> slices. Within a slice the columns still shear, by the slice thickness times the tilt:</p>
@@ -152,7 +165,7 @@ th.num{white-space:normal}section a{color:var(--teal)}#table td:last-child{min-w
 <ul class="t">
 <li>The pixel is 0.15 Å. 13 of the 20 datasets are tilted by more than 10 mrad.</li>
 <li>5 Å slices were tried on 1816, 1817 and 1819. <b>They gave no visible gain</b>: fine detail changed as much as on 1820 and 1822, which were refined with 10 Å slices. These were short runs (50 iterations), so they don't rule out a gain from a full one.</li>
-<li>The planned simulation (Si [110] at known tilts, 1 nm slices) will show how much loss to expect in the perfect case.</li>
+<li>The <a href="#next">round-11 simulation</a> will show how much loss to expect in the perfect case.</li>
 </ul>
 </section>
 
@@ -195,13 +208,25 @@ th.num{white-space:normal}section a{color:var(--teal)}#table td:last-child{min-w
 <section id="open">
 <h2>Open questions</h2>
 <ol class="t">
-<li><b>Is BOTT's y tilt off by 1–3 mrad?</b> One run settles it: 1806 at −4.3 mrad.</li>
+<li><b>Is BOTT's y tilt off by 1–3 mrad?</b> One run would test it: 1806 at −4.3 mrad.</li>
 <li><b>What is wrong on 1744?</b> Both its lean and its thickness disagree with BOTT. It is also the thinnest dataset, so BOTT constrains it least.</li>
 <li><b>Why are six datasets ring-shaped?</b> Run 1758 with the round-7 probe start to test the coma.</li>
 <li><b>Does 1818 need a taller box?</b> Its crystal still reaches the top.</li>
 <li><b>Would a short final stage at half the learning rates help the other 15 datasets?</b> It lowered the loss on all five it was used on.</li>
 </ol>
-<p>No runs are in progress. Round 11 is not planned yet.</p>
+</section>
+
+<section id="next">
+<h2>Plan for rounds 11 and 12</h2>
+<h3>Round 11: what does PtyRAD do in the perfect case?</h3>
+<p>Simulate Si [110] with quanpty at tilts from 0 to 35 mrad, under the experiment's conditions, and reconstruct it with PtyRAD. Because the tilt and thickness are known, this measures:</p>
+<ul class="t">
+<li>how much the shear inside a slice degrades the image at each tilt,</li>
+<li>the depth resolution,</li>
+<li>how accurately we read thickness and lean.</li>
+</ul>
+<h3>Round 12: refine the PtyRAD reconstructions</h3>
+<p>Keep improving the reconstructions of all 20 datasets. 1816–1822 show atom columns at tilts of 21–34 mrad, and 1816, 1820 and 1822 resolve the pairs. With the right parameters, all 20 can very likely be reconstructed.</p>
 </section>
 <footer>BOTT round 10 · 2026-12-11 · numbers behind the table: <code>data/r10_summary.json</code> next to this file in the repo</footer>
 </div>

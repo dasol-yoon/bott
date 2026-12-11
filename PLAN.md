@@ -43,7 +43,8 @@ with their status (user, 2026-12-09).
 | 8 | BF & DF seed (sim 24/24, data 19/29 within 3.3 mrad); candidate screen by windowed loss (9/13, failures flagged); I_BF thickness (56 A rms); window rule | seed 19, screen 9, wide search 4 (proposed, not yet run) | measured against round-7 BOTT only; BOTT's tilt has the lowest loss of every start (13/13, 4/4 on 1804-1808) | not answerable: reconstructions limited by PtyRAD settings (sub-scan updates, aberration-free probe); 2.5 mrad not resolved (1806) |
 | 9 | implement in `bo`; PACBED sensitivity to tilt, thickness, C10, C12, C21, C23 (exploratory) | recorded per dataset | re-fit of all 29 from the new starts: a new set of estimates | - |
 | 10 | no change; PtyRAD lean supports the BF/DF seed | - | 1804-1808: PtyRAD puts the y tilt between BOTT and the start | 20 thin datasets: thickness within 21 % and lean < 3 mrad on 19 (not 1744); 8 images resolved, 12 not clean (PtyRAD or probe suspected) |
-| 11 | not planned; after the round-10 results | | | |
+| 11 | - | - | - | simulated Si [110] at 0-35 mrad: how accurate is PtyRAD itself? |
+| 12 | - | - | - | refine the PtyRAD reconstructions of the 20 thin datasets |
 
 ## Ground rules
 
@@ -700,16 +701,25 @@ Branch `chl-dev-s10-ptyrad`. Datasets: 1744, 1758, 1804, 1806, 1807, 1808, 1810,
 - Frozen phonons stay opt-in (off by default) and are not used in round 10.
 - No EELS plan. The nine thick datasets are set aside.
 
-## Round 11: not planned
+## Round 11 (planned, user 2026-12-11): PtyRAD on simulated Si [110] at known tilts
 
-To be planned after the round-10 results (user, 2026-12-09).
+A simple quanpty simulation at tilts of 0 to 35 mrad, at conditions matching the experiment, reconstructed with PtyRAD at
+the true tilt. Conditions: 300 kV, 30 mrad, 0.5 A scan step, 64 x 64, 128 px detector, dk 0.0519 1/A. It estimates:
+
+- [ ] the degradation from the shear inside a slice (10 A slices; compare with the zero-tilt case)
+- [ ] the depth resolution
+- [ ] the accuracy of our thickness and lean readouts
+
+To settle before running: the thickness(es), the tilt steps and directions, dose noise.
+
+## Round 12 (planned, user 2026-12-11): keep refining the PtyRAD reconstructions
+
+1816-1822 show atom columns at 21-34 mrad (1816, 1820, 1822 resolved), so all 20 datasets are very likely reconstructable
+with proper params. Levers: probe start, depth alignment, thinner slices, corrected tilt. The per-dataset candidates
+are in round 10's outcome.
 
 ## Backlog (not scheduled)
 
-- [ ] **TODO (user, 2026-12-10): how much quality does tilt cost in the perfect case?** Simulate Si [110] 4D-STEM patterns
-  with quanpty at several known tilts, and reconstruct each with PtyRAD at its true tilt with 1 nm slices. Compare
-  against zero tilt to see how much degradation to expect from the shear inside a slice alone. Suggested: tilts of 0 to
-  35 mrad (the range of the 20 thin datasets), the experiment's scan, probe and detector, no noise.
 - BOTT: the thickness-branch decision inside the fit; a test fit with an amorphous surface layer; a coarse first pass
   for the candidate screen; the wide fallback seeded at its best grid point; I_BF recalibrated on phonon thicknesses.
 - BOTT on simulated patterns of known tilt and thickness (success rate, error, evaluations to converge).
